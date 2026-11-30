@@ -18,8 +18,10 @@ import { StorageScopeSync } from '@/components/shell/StorageScopeSync';
 import { ThemeController } from '@/components/shell/ThemeController';
 import { UnitContextPicker } from '@/components/shell/UnitContextPicker';
 import { useSupabaseSession } from '@/lib/supabase/use-session';
-import { SYLLA_DISCLAIMER } from '@/lib/sylla/config';
+import { getLegalUrls, SYLLA_DISCLAIMER } from '@/lib/sylla/config';
 import { useSignInUrl } from '@/lib/sylla/use-sign-in-url';
+
+const legal = getLegalUrls();
 
 interface NavItem {
   href: string;
@@ -154,6 +156,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           <AccountSection />
           <p className="px-1 text-[10px] leading-snug text-faint">
             {SYLLA_DISCLAIMER}
+          </p>
+          <p className="flex gap-3 px-1 text-[10px] text-faint">
+            <a href={legal.privacy} className="underline-offset-2 hover:underline">
+              Privacy
+            </a>
+            <a href={legal.terms} className="underline-offset-2 hover:underline">
+              Terms
+            </a>
           </p>
         </div>
       </aside>

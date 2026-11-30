@@ -17,8 +17,10 @@ import { ANON_LIMITS, AUTH_LIMITS } from '@/lib/sylla/quota/limits';
 import { finalizeRequest, reserveChatQuota, reserveUploadQuota } from '@/lib/sylla/quota/service';
 import { validateFileUploadPolicy, validateMessageLength, type FilePartLike } from '@/lib/sylla/quota/validate';
 import { buildSyllaSystemPrompt } from '@/lib/sylla/prompts';
+import { buildModelInputMessages, formatUntrustedDocument } from '@/lib/sylla/model-input';
 import { formatStudentContext, loadStudentContext } from '@/lib/sylla/student-context';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
+import { readLimitedJson } from '@/lib/sylla/read-limited-json';
 import { createServerClient } from '@/lib/supabase/server';
 
 export const maxDuration = 30;
@@ -94,18 +96,35 @@ function fileParts(message: UIMessage) {
   );
 }
 
+// A 5 MB upload is ~6.7 MB as base64 inside JSON, plus the chat history.
+// Anything larger is refused before the body is read.
+const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
+
 export async function POST(req: Request) {
-  // ---- 1. Parse + shape validation ----
-  let messages: UIMessage[];
-  try {
-    const body = (await req.json()) as { messages?: UIMessage[] };
-    if (!Array.isArray(body.messages) || body.messages.length === 0) {
-      return jsonError('messages array is required', 400);
-    }
-    messages = body.messages.slice(-MAX_MESSAGES);
-  } catch {
-    return jsonError('Invalid JSON body', 400);
+  // ---- 0+1. Size guard and parse ----
+  // The limit is enforced while the body streams in, so a chunked body without
+  // Content-Length can't bypass it (lib/sylla/read-limited-json.ts).
+  const read = await readLimitedJson(req, MAX_REQUEST_BYTES);
+  if (!read.ok) {
+    return read.reason === 'too_large'
+      ? jsonError('Request is too large.', 413)
+      : jsonError('Invalid JSON body', 400);
   }
+  const body = read.value as { messages?: unknown } | null;
+  if (!body || typeof body !== 'object' || !Array.isArray(body.messages) || body.messages.length === 0) {
+    return jsonError('messages array is required', 400);
+  }
+  // Shape check: anything that isn't { role, parts: [] } is dropped here
+  // rather than crashing later code (which would surface as a 500).
+  const messages: UIMessage[] = (body.messages as unknown[])
+    .filter(
+      (m): m is UIMessage =>
+        typeof m === 'object' &&
+        m !== null &&
+        typeof (m as UIMessage).role === 'string' &&
+        Array.isArray((m as UIMessage).parts),
+    )
+    .slice(-MAX_MESSAGES);
 
   const lastUserMessage = findLastUserMessage(messages);
   if (!lastUserMessage) {
@@ -150,6 +169,15 @@ export async function POST(req: Request) {
   if (!filePolicy.ok) return jsonError(filePolicy.message, filePolicy.message.includes('Sign in') ? 403 : 400);
 
   const admin = getSupabaseAdminClient();
+  if (!admin && process.env.NODE_ENV === 'production' && process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    // Fail closed: without the service-role key no usage limit can be enforced,
+    // and a real Gemini key would then serve unlimited requests at our cost.
+    console.error('[sylla/chat] Refusing: real Gemini key configured but quota enforcement unavailable.');
+    return Response.json(
+      { error: 'service_unavailable', message: 'Sylla is temporarily unavailable. Please try again later.' },
+      { status: 503 },
+    );
+  }
   if (!admin) {
     console.warn(
       '[sylla/chat] Quota enforcement is DISABLED — SUPABASE_SERVICE_ROLE_KEY is not configured. ' +
@@ -180,9 +208,7 @@ export async function POST(req: Request) {
       );
     }
 
-    fileTextBlock = `\n\n[Attached file: ${part.filename ?? 'upload'}]\n${extraction.text}${
-      extraction.truncated ? '\n[Content truncated at the extraction limit]' : ''
-    }`;
+    fileTextBlock = formatUntrustedDocument(part.filename, extraction.text, extraction.truncated);
   }
 
   // ---- 5. Chat quota reservation (the atomic gate) ----
@@ -215,23 +241,14 @@ export async function POST(req: Request) {
 
   // ---- 6. Build model messages: inject extracted file text, strip the raw
   //      file blob (never send it to Gemini), and trim context. ----
-  let modelInputMessages = messages;
-  if (fileTextBlock) {
-    modelInputMessages = messages.map((m) =>
-      m === lastUserMessage
-        ? {
-            ...m,
-            parts: [
-              ...m.parts.filter((p) => p.type !== 'file'),
-              { type: 'text' as const, text: fileTextBlock! },
-            ],
-          }
-        : m,
-    );
-  }
-  if (isAuthenticated) {
-    modelInputMessages = modelInputMessages.slice(-AUTH_LIMITS.maxContextMessages);
-  }
+  const modelInputMessages = buildModelInputMessages(
+    messages,
+    lastUserMessage,
+    isAuthenticated
+      ? { maxContextMessages: AUTH_LIMITS.maxContextMessages, maxMessageChars: AUTH_LIMITS.maxMessageChars }
+      : { maxContextMessages: ANON_LIMITS.maxContextMessages, maxMessageChars: ANON_LIMITS.maxMessageChars },
+    fileTextBlock,
+  );
 
   const maxOutputTokens = isAuthenticated ? AUTH_LIMITS.maxOutputTokens : ANON_LIMITS.maxOutputTokens;
 

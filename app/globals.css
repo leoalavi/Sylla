@@ -22,7 +22,7 @@
   /* Content */
   --foreground: #1a1a1a;
   --muted-foreground: #4a4a44;      /* content-tertiary (WCAG AA on alabaster) */
-  --faint: #71736b;                 /* charcoal-600 */
+  --faint: #62645c;                 /* charcoal-650: ≥4.5:1 on every light surface (WCAG AA) */
 
   /* Lines & focus */
   --border: #d6d2c4;                /* sand-300 */
@@ -34,8 +34,8 @@
   --primary-foreground: #ffffff;
 
   /* States */
-  --success: #10b981;
-  --warning: #b45309;               /* amber-700 for AA on light surfaces */
+  --success: #05704f;               /* emerald-800: ≥4.5:1 text contrast on light surfaces (WCAG AA) */
+  --warning: #92400e;               /* amber-800: AA (4.5:1+) even on tinted cards; amber-700 was 3.7:1 */
   --destructive: #dc2626;
 
   --shadow-mq-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
@@ -51,7 +51,7 @@
 
   --foreground: #edeade;            /* alabaster text on charcoal */
   --muted-foreground: #c4c6c0;      /* charcoal-200 */
-  --faint: #a0a29c;                 /* charcoal-300 */
+  --faint: #b4b6b0;                 /* ≥4.5:1 on background, card and muted (WCAG AA) */
 
   --border: #535650;                /* charcoal-700 */
   --ring: #d6001c;                  /* bright red reads better on charcoal */

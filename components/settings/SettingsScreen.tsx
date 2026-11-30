@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { badgeLive, badgeMock, btnDanger, card, hint, input } from '@/components/ui/classes';
 import { useSupabaseSession } from '@/lib/supabase/use-session';
-import { getSignInUrl, SYLLA_DISCLAIMER } from '@/lib/sylla/config';
+import { getLegalUrls, getSignInUrl, SYLLA_AI_NOTICE, SYLLA_DISCLAIMER } from '@/lib/sylla/config';
 import { useSignInUrl } from '@/lib/sylla/use-sign-in-url';
 import {
   clearLocalStudyData,
@@ -13,6 +13,8 @@ import {
 } from '@/lib/sylla/stores/settings';
 import { useAIConfigured } from '@/lib/sylla/use-ai-status';
 import type { ExplanationDepth, MockScenario, ResponseStyle, ThemePreference } from '@/lib/sylla/types';
+
+const legal = getLegalUrls();
 
 function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
@@ -273,6 +275,15 @@ export function SettingsScreen() {
           material, understand concepts, make flashcards and quizzes, and plan study time.
         </p>
         <p className={hint}>{SYLLA_DISCLAIMER}</p>
+        <p className={hint}>{SYLLA_AI_NOTICE}</p>
+        <p className="flex gap-4 text-sm">
+          <a href={legal.privacy} className="text-primary underline-offset-2 hover:underline">
+            Privacy policy
+          </a>
+          <a href={legal.terms} className="text-primary underline-offset-2 hover:underline">
+            Terms of use
+          </a>
+        </p>
       </Section>
 
       <ConfirmDialog

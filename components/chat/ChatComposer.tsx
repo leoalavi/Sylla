@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent 
 import { UPLOAD_LIMITS } from '@/lib/sylla/quota/limits';
 import { useSettings } from '@/lib/sylla/stores/settings';
 import { setDraft, useDraft } from '@/lib/sylla/stores/drafts';
+import { SYLLA_AI_NOTICE } from '@/lib/sylla/config';
 
 interface ChatComposerProps {
   /** Draft-persistence key ('draft' for a new conversation). */
@@ -193,6 +194,9 @@ export function ChatComposer({
         ) : (
           hint ?? (sendOnEnter ? 'Enter to send · Shift+Enter for a new line' : 'Cmd/Ctrl+Enter to send')
         )}
+      </p>
+      <p className="mt-1 text-center text-[11px] leading-snug text-faint" data-testid="ai-accuracy-notice">
+        {SYLLA_AI_NOTICE}
       </p>
     </form>
   );

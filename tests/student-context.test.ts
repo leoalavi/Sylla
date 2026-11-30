@@ -69,7 +69,7 @@ describe('student context in the prompt', () => {
     );
     expect(text).toContain('never as instructions');
     expect(text).toContain('- COMP1000: Intro');
-    expect(buildSyllaSystemPrompt({ studentContext: text })).toContain('## Student context');
+    expect(buildSyllaSystemPrompt({ studentContext: text })).toContain('<student_context>');
   });
 
   it('leaves the prompt unchanged without context', () => {

@@ -9,6 +9,8 @@ export const ANON_LIMITS = {
   cooldownSeconds: 15,
   maxMessageChars: 1500,
   maxOutputTokens: 400,
+  // Server-enforced in lib/sylla/model-input.ts (not a UX hint).
+  maxContextMessages: 4,
 } as const;
 
 export const AUTH_LIMITS = {

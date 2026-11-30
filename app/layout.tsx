@@ -3,6 +3,7 @@ import { Geist_Mono, Work_Sans } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { AppShell } from "@/components/shell/AppShell";
+import { Monitoring } from "@/components/monitoring/Monitoring";
 import { themeInitScript } from "@/components/shell/ThemeController";
 
 // Work Sans matches Syllabus Sync's primary typeface.
@@ -53,6 +54,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full">
         <AppShell>{children}</AppShell>
+        <Monitoring />
       </body>
     </html>
   );

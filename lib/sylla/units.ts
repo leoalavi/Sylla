@@ -2,13 +2,10 @@ import { getStudentUnits } from '@/lib/sylla/student-units';
 import type { StudyUnit } from '@/lib/sylla/types';
 
 /**
- * SAMPLE unit data for development. Every entry is marked `sample: true` and
- * the UI labels them as sample data — Sylla must never present invented
- * university information as real.
- *
- * TODO(phase 2): replace with the student's own enrolled units from their
- * Syllabus Sync account (shared Supabase project), keeping this array only
- * as a fallback for signed-out demo mode.
+ * SAMPLE unit data, used only for signed-out visitors. Every entry is marked
+ * `sample: true` and the UI labels it as sample data — Sylla must never present
+ * invented university information as real. Signed-in students see their own
+ * Syllabus Sync units instead (lib/sylla/student-units.ts).
  */
 export const SAMPLE_UNITS: StudyUnit[] = [
   {

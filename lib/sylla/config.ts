@@ -11,8 +11,14 @@ export const SYLLA_TITLE = 'Sylla — the AI study assistant for Syllabus Sync';
 export const SYLLA_SUBTITLE =
   'Sylla helps turn your units, notes, and study goals into summaries, flashcards, quizzes, and study plans.';
 
+// Provisional wording (founder-approved 2026-11-30), pending written
+// confirmation from the University.
 export const SYLLA_DISCLAIMER =
-  'Sylla is an independent student-built assistant and is not an official Macquarie University service.';
+  'Sylla is independently developed and is not officially affiliated with, endorsed by, or operated by Macquarie University.';
+
+/** Shown under the chat box (standalone and inside Syllabus Sync's panel). */
+export const SYLLA_AI_NOTICE =
+  'Sylla can make mistakes. Check important details against your unit guide and official university sources.';
 
 export const LIMIT_REACHED_MESSAGE =
   'You’ve used your free preview messages. Use your Syllabus Sync account to unlock Sylla and keep chatting.';
@@ -65,4 +71,19 @@ function safeHttpUrl(value: string | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The ecosystem privacy policy and terms are hosted on Syllabus Sync, with a
+ * section for each product.
+ */
+export function getLegalUrls(): { privacy: string; terms: string } {
+  let origin = DEFAULT_SYLLABUS_SYNC_URL;
+  try {
+    const url = new URL(process.env.NEXT_PUBLIC_SYLLABUS_SYNC_URL ?? DEFAULT_SYLLABUS_SYNC_URL);
+    if (url.protocol === 'https:' || url.protocol === 'http:') origin = url.origin;
+  } catch {
+    // keep the default
+  }
+  return { privacy: `${origin}/privacy#sylla`, terms: `${origin}/terms` };
 }

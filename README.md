@@ -136,19 +136,30 @@ No screenshots yet. Run `npm run dev` and visit `/`, `/chat`, `/tools`, `/saved`
 
 ## Privacy and trust
 
-- **Local-first today:** conversations, saved items, study plans, and preferences live only in your browser's `localStorage` — nothing is uploaded unless a Gemini key is configured, in which case chat messages (and any attached file's extracted text) are sent to Google's API to generate a reply.
-- **No invented university data.** Unit context uses clearly-labelled sample data; Sylla is designed to flag uncertainty rather than fabricate academic information, and never claims to access official Macquarie University systems, records, or grades.
-- **Chat request limits have a server-side implementation** (see [docs/quota-and-cost-control.md](docs/quota-and-cost-control.md)), but enforcement depends on the server-only service-role configuration and has not been independently verified in production. The anonymous-visitor identity signal (cookie + salted IP hash) is best-effort, not perfect identity enforcement; raw IP addresses are never stored.
-- **No RAG exists yet** — an uploaded file's extracted text is used only for that one reply, capped at 20,000 characters, then discarded (no persistence, no embeddings, no retrieval over past uploads). Study tools don't accept file uploads or send anything to Gemini yet (mock only).
+Full policy: the ecosystem [privacy policy](https://www.syllabus-sync.app/privacy#sylla) and [terms](https://www.syllabus-sync.app/terms), hosted on Syllabus Sync (drafts pending review). They're linked from the sidebar and Settings.
+
+- **Chat history is local:** conversations, saved items, study plans and preferences live only in your browser's `localStorage`, scoped per account. Messages, and an attached file's extracted text, are sent to Google's Gemini API to generate a reply. Sylla doesn't store message text.
+- **Signed-in context is the student's own data only:** units, upcoming deadlines and open to-dos are loaded with the student's own session (RLS) and wrapped as untrusted data in the prompt (`lib/sylla/student-context.ts`, `lib/sylla/prompts.ts`).
+- **Prompt-injection defences** (layered; none is sufficient alone):
+  - client-supplied history is rebuilt server-side: no `system` messages, no earlier file parts, capped length (`lib/sylla/model-input.ts`);
+  - documents are wrapped in random-boundary `<untrusted_document>` markers;
+  - the system prompt forbids following embedded instructions or revealing itself;
+  - Sylla has no tools or actions;
+  - replies render without images or raw HTML (`components/chat/Markdown.tsx`), and a strict CSP limits images and connections (`lib/security/headers.ts`).
+  - Tests: `tests/prompt-injection.test.ts`, `tests/chat-route-security.test.ts`, `tests/output-and-headers-security.test.tsx`.
+- **Usage limits are enforced in Postgres** and were verified live on 26 Nov 2026. The route **fails closed in production** if enforcement isn't available. Anonymous identity is a cookie plus a salted IP hash; raw IPs are never stored. Usage records are deleted after 45 days once Syllabus Sync's retention job is deployed (prepared 30 Nov 2026; not yet live).
+- **No University content:** Sylla doesn't fetch, store or index Unit Guides or other University material. Answers come from the model plus the student's own data. See [docs/rag-roadmap.md](docs/rag-roadmap.md) for the permission-gated plan.
+- **Independence:** Sylla is independently developed and isn't officially affiliated with, endorsed by, or operated by Macquarie University. This wording is provisional, pending the University's written confirmation.
 
 ## Known limitations
 
-- Study-tool results are mock/deterministic data, clearly badged in the UI, until a live AI provider is connected — they are not covered by the Gemini quota system since they don't call Gemini.
-- All persistence is per-browser (`localStorage`) — there's no account-level sync across devices yet.
-- Anonymous/authenticated identity for rate limiting is best-effort (cookie + salted IP hash), not perfect — see [docs/quota-and-cost-control.md](docs/quota-and-cost-control.md).
-- A signed-in Syllabus Sync session isn't yet visible to Sylla in production — that requires both apps to share a cookie domain (see [docs/sylla-architecture.md](docs/sylla-architecture.md)).
-- No RAG or real course-data retrieval yet — intentionally deferred to a later phase.
-- The quota tables and functions exist in the shared production Supabase project, but Sylla's creation migration is not recorded in the shared migration history. Schema ownership and migration history still need reconciliation; production quota enforcement remains unverified.
+- Study-tool results are mock/deterministic data, clearly badged in the UI. They don't call Gemini.
+- Chat history is per browser (`localStorage`); there's no cross-device sync.
+- Anonymous rate-limit identity is best-effort (cookie plus salted IP hash). See [docs/quota-and-cost-control.md](docs/quota-and-cost-control.md).
+- **Signed-in mode only works on `*.syllabus-sync.app`**, which shares the session cookie with Syllabus Sync. The Cloudflare standby on `workers.dev` always behaves as signed-out (see [docs/cloudflare-cutover.md](docs/cloudflare-cutover.md)).
+- **Migration history:** Sylla's quota migration exists in production under a different version than in this repo. Reconcile it with `supabase migration repair` only after a diff.
+- **No error monitoring yet** (see [docs/monitoring.md](docs/monitoring.md)).
+- **Developer-tooling advisories:** `npm audit` reports some in Vitest, Vite and ESLint plugins. The production dependency tree has 0 (`npm audit --omit=dev`).
 
 ## Repository structure
 
@@ -204,6 +215,9 @@ concurrency under genuine parallel load, file-upload limits, cleanup) — see
 - **[docs/api-integration.md](docs/api-integration.md)** — exactly where and how to connect a real AI provider.
 - **[docs/quota-and-cost-control.md](docs/quota-and-cost-control.md)** — Gemini rate limits/quotas, required env vars, migration deployment, billing budget recommendations.
 - **[docs/sylla-mvp.md](docs/sylla-mvp.md)** — Phase 1 project history (superseded by the sections above).
+- **[docs/cloudflare-cutover.md](docs/cloudflare-cutover.md)**: moving `sylla.syllabus-sync.app` from Vercel to Cloudflare, with verification and rollback.
+- **[docs/rag-roadmap.md](docs/rag-roadmap.md)**: the permission-gated retrieval plan (not implemented).
+- **[docs/monitoring.md](docs/monitoring.md)**: the error-monitoring plan and privacy rules.
 
 <div align="center">
 
