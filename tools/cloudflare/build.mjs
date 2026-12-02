@@ -20,6 +20,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 /** Parse JSONC: drop comments outside strings and trailing commas. */
 function parseJsonc(text) {
@@ -49,9 +50,17 @@ function parseJsonc(text) {
 }
 
 function publicVarsFromWrangler() {
-  const { vars = {} } = parseJsonc(
-    readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'),
-  );
+  // CLOUDFLARE_ENV selects a wrangler environment (as wrangler itself does),
+  // e.g. CLOUDFLARE_ENV=review. Unset means production, exactly as before.
+  const cloudflareEnv = process.env.CLOUDFLARE_ENV?.trim() || '';
+  const config = parseJsonc(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'));
+  const scope = cloudflareEnv ? config.env?.[cloudflareEnv] : config;
+  if (!scope) {
+    console.error(`[cf:build] wrangler.jsonc has no env "${cloudflareEnv}".`);
+    process.exit(1);
+  }
+  // Environment vars are not inherited by wrangler, so neither are they here.
+  const vars = scope.vars ?? {};
   return Object.fromEntries(
     Object.entries(vars).filter(
       ([key, value]) => key.startsWith('NEXT_PUBLIC_') && typeof value === 'string',
@@ -101,4 +110,13 @@ const result = spawnSync('npx', ['opennextjs-cloudflare', 'build'], {
   env: { ...buildEnv, SS_CF_BUILD_ACTIVE: '1' },
 });
 
-process.exit(result.status ?? 1);
+if (result.status !== 0) process.exit(result.status ?? 1);
+
+// OpenNext bundles .env* values into the Worker script; keep NEXT_PUBLIC_* only.
+// Server values come from Worker secrets/vars (see strip-bundled-env.mjs).
+const strip = spawnSync(
+  process.execPath,
+  [fileURLToPath(new URL('./strip-bundled-env.mjs', import.meta.url)), '.open-next/cloudflare/next-env.mjs'],
+  { stdio: 'inherit' },
+);
+process.exit(strip.status ?? 1);

@@ -38,4 +38,66 @@
   // Served on sylla.syllabus-sync.app once DNS is switched from Vercel (see
   // README → Deploying). Until then it is reachable on workers.dev for testing.
   "workers_dev": true,
+
+  // ===========================================================================
+  // PRIVATE UNIVERSITY REVIEW ENVIRONMENT (prepared 1 Dec 2026; not deployed)
+  //   scripts/review/build-review.sh            isolated build + checks
+  //   REVIEW_DEPLOY_APPROVED=yes scripts/review/build-review.sh --deploy
+  //
+  // Separate Worker, review Supabase project, review Gemini key and secrets.
+  // Nothing here is inherited by, or changes, sylla-production above.
+  //   - Cloudflare Access on sylla-review.syllabus-sync.app, plus the Worker's
+  //     own Access JWT check on every request (assets included).
+  //   - No workers.dev, no preview URLs. Deploying creates the custom domain.
+  //   - SYLLA_AI_PROVIDER starts as "mock": no Gemini call is possible until
+  //     the founder confirms Gemini billing/data terms and sets it to "gemini".
+  //   - SYLLA_GLOBAL_DAILY_REQUEST_CAP: hard ceiling across all users, on top
+  //     of the per-user Postgres quotas. Fails closed.
+  //   - The /embed panel may only be framed by review.syllabus-sync.app.
+  // Build-time public values (review Supabase URL and anon key) come from the
+  // gitignored .env.review.local. Secrets (wrangler secret put --env review):
+  // SUPABASE_SERVICE_ROLE_KEY, GOOGLE_GENERATIVE_AI_API_KEY,
+  // SYLLA_IP_HASH_SALT. Never reuse a production value.
+  // ===========================================================================
+  "env": {
+    "review": {
+      "name": "sylla-review",
+      "main": "cloudflare/review-worker.js",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "sylla-review.syllabus-sync.app", "custom_domain": true }],
+      "assets": {
+        "directory": ".open-next/assets",
+        "binding": "ASSETS",
+        // Required by OpenNext with run_worker_first: public files only at
+        // their exact path, so nothing reaches an asset around the Worker.
+        "html_handling": "none",
+        "not_found_handling": "none",
+        "run_worker_first": true,
+      },
+      "services": [
+        {
+          "binding": "WORKER_SELF_REFERENCE",
+          "service": "sylla-review",
+        },
+      ],
+      "vars": {
+        "DEPLOYMENT_PLATFORM": "cloudflare",
+        "ACCESS_REQUIRED": "true",
+        "ACCESS_TEAM_DOMAIN": "long-boat-472b.cloudflareaccess.com",
+        "ACCESS_AUD": "317a10ca273e520594826ea759c5ef34612411f381fde09b735f8e79137753a6",
+        "SYLLA_AI_PROVIDER": "mock",
+        "SYLLA_GLOBAL_DAILY_REQUEST_CAP": "100",
+        "SYLLA_FRAME_ANCESTORS": "https://review.syllabus-sync.app",
+        "NEXT_PUBLIC_AUTH_COOKIE_DOMAIN": ".syllabus-sync.app",
+        "NEXT_PUBLIC_SYLLABUS_SYNC_URL": "https://review.syllabus-sync.app",
+        "NEXT_PUBLIC_SYLLA_URL": "https://sylla-review.syllabus-sync.app",
+        "NEXT_PUBLIC_CAMPUS_NAV_WEB_URL": "https://navigation-review.syllabus-sync.app",
+        "NEXT_PUBLIC_REVIEW_ENVIRONMENT": "true",
+      },
+      "observability": {
+        "enabled": true,
+      },
+    },
+  },
 }

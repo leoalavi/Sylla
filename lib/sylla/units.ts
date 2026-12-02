@@ -2,31 +2,33 @@ import { getStudentUnits } from '@/lib/sylla/student-units';
 import type { StudyUnit } from '@/lib/sylla/types';
 
 /**
- * SAMPLE unit data, used only for signed-out visitors. Every entry is marked
+ * SAMPLE unit data, used only for signed-out visitors. The codes and titles
+ * are fictional (subject prefixes the University does not use), so no real
+ * unit is shown with invented details. Every entry is marked
  * `sample: true` and the UI labels it as sample data — Sylla must never present
  * invented university information as real. Signed-in students see their own
  * Syllabus Sync units instead (lib/sylla/student-units.ts).
  */
 export const SAMPLE_UNITS: StudyUnit[] = [
   {
-    id: 'sample-comp1000',
-    code: 'COMP1000',
-    name: 'Introduction to Programming',
-    period: 'Session 2, 2026',
+    id: 'sample-code1100',
+    code: 'CODE1100',
+    name: 'Programming Foundations',
+    period: 'Sample session',
     sample: true,
   },
   {
-    id: 'sample-stat1170',
-    code: 'STAT1170',
-    name: 'Introductory Statistics',
-    period: 'Session 2, 2026',
+    id: 'sample-dats1170',
+    code: 'DATS1170',
+    name: 'Statistics for Everyday Decisions',
+    period: 'Sample session',
     sample: true,
   },
   {
-    id: 'sample-acct1501',
-    code: 'ACCT1501',
-    name: 'Accounting in Society',
-    period: 'Session 2, 2026',
+    id: 'sample-plan1501',
+    code: 'PLAN1501',
+    name: 'Money and Society',
+    period: 'Sample session',
     sample: true,
   },
 ];

@@ -14,6 +14,16 @@ import remarkGfm from 'remark-gfm';
  * transform drops javascript: and similar links. The CSP in
  * lib/security/headers.ts is the second layer (img-src 'self').
  */
+function externalHost(href: string | undefined): string | null {
+  if (!href) return null;
+  try {
+    const url = new URL(href);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.host : null;
+  } catch {
+    return null; // relative links stay on Sylla
+  }
+}
+
 export function Markdown({ children }: { children: string }) {
   return (
     <div className="space-y-3 text-sm leading-relaxed [&>*:first-child]:mt-0">
@@ -27,14 +37,31 @@ export function Markdown({ children }: { children: string }) {
           p: (props) => <p {...props} />,
           ul: (props) => <ul className="list-disc space-y-1 pl-5" {...props} />,
           ol: (props) => <ol className="list-decimal space-y-1 pl-5" {...props} />,
-          a: (props) => (
-            <a
-              className="text-primary underline underline-offset-2"
-              target="_blank"
-              rel="noreferrer"
-              {...props}
-            />
-          ),
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          a: ({ node, href, children, ...props }) => {
+            // Show the real destination next to external links, so a link
+            // planted by prompt injection can't hide where it goes (e.g. a
+            // harmless-looking label pointing at a URL that carries data).
+            const host = externalHost(href);
+            return (
+              <a
+                {...props}
+                href={href}
+                className="text-primary underline underline-offset-2"
+                target="_blank"
+                rel="noopener noreferrer"
+                title={href}
+              >
+                {children}
+                {host && (
+                  <>
+                    {' '}
+                    <span className="text-xs text-muted-foreground">({host})</span>
+                  </>
+                )}
+              </a>
+            );
+          },
           blockquote: (props) => (
             <blockquote
               className="border-l-2 border-primary/50 pl-3 text-muted-foreground"

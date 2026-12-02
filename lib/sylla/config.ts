@@ -16,6 +16,14 @@ export const SYLLA_SUBTITLE =
 export const SYLLA_DISCLAIMER =
   'Sylla is independently developed and is not officially affiliated with, endorsed by, or operated by Macquarie University.';
 
+/**
+ * Fuller independence statement for the private University review environment,
+ * adapted from the wording suggested by Macquarie Commercialisation
+ * (1 Dec 2026). Not a statement of permission to use University material.
+ */
+export const SYLLA_REVIEW_DISCLAIMER =
+  'Sylla is an independent AI study assistant. It is not affiliated with, endorsed by, sponsored by, or officially connected to Macquarie University or any of its subsidiaries.';
+
 /** Shown under the chat box (standalone and inside Syllabus Sync's panel). */
 export const SYLLA_AI_NOTICE =
   'Sylla can make mistakes. Check important details against your unit guide and official university sources.';

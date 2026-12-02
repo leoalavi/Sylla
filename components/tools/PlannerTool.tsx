@@ -41,7 +41,7 @@ export function PlannerTool() {
     <ToolPage
       title="Study planner"
       description="Turn a goal and a deadline into a checklist of scheduled study sessions."
-      example="“ACCT1501 final exam”, due in three weeks, 6 hours a week."
+      example="“PLAN1501 final exam”, due in three weeks, 6 hours a week."
       status={runner.status}
       errorMessage={runner.errorMessage}
       onRetry={runner.retry}
@@ -73,7 +73,7 @@ export function PlannerTool() {
                 id="plan-goal"
                 value={goal}
                 onChange={(event) => setGoal(event.target.value)}
-                placeholder="e.g. STAT1170 mid-session exam"
+                placeholder="e.g. DATS1170 mid-session exam"
                 aria-invalid={showValidation && goalInvalid}
                 aria-describedby={showValidation && goalInvalid ? 'plan-goal-error' : undefined}
                 className={input}

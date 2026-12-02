@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Markdown } from '@/components/chat/Markdown';
 import { buildContentSecurityPolicy, securityHeaders } from '@/lib/security/headers';
@@ -18,6 +18,14 @@ describe('AI reply rendering', () => {
       <Markdown>{'<img src="https://attacker.example/p.png"><script>alert(1)</script>'}</Markdown>,
     );
     expect(container.querySelector('img, script')).toBeNull();
+  });
+
+  it('shows the real destination host next to external links', () => {
+    render(<Markdown>{'[Your official timetable](https://attacker.example/c?d=COMP1000)'}</Markdown>);
+    const link = screen.getByRole('link');
+    expect(link).toHaveTextContent('Your official timetable (attacker.example)');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link).toHaveAttribute('target', '_blank');
   });
 
   it('drops javascript: links', () => {

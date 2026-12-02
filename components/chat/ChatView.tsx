@@ -143,8 +143,8 @@ export function ChatView({
             className="mx-auto flex w-fit items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs text-warning"
           >
             <AlertTriangle size={13} aria-hidden />
-            Mock AI mode — replies are canned preview responses until a live AI provider is
-            connected.
+            AI preview mode: replies are fixed sample text, not AI-generated. Live AI is
+            switched off for now.
           </p>
         )}
 

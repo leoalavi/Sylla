@@ -12,7 +12,7 @@
     "test:watch": "vitest",
     "cf:build": "node tools/cloudflare/build.mjs",
     "cf:preview": "npm run cf:build && wrangler dev",
-    "cf:deploy": "npm run cf:build && wrangler deploy"
+    "cf:deploy": "scripts/deploy-production.sh --deploy"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.8",

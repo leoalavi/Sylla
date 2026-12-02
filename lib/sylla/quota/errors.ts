@@ -8,7 +8,8 @@ export type QuotaErrorCode =
   | 'auth_daily_limit'
   | 'auth_monthly_limit'
   | 'auth_concurrent'
-  | 'upload_daily_limit';
+  | 'upload_daily_limit'
+  | 'service_daily_limit';
 
 export interface QuotaErrorBody {
   error: 'rate_limited';
@@ -25,7 +26,12 @@ export function isAnonExhaustionCode(code: QuotaErrorCode): boolean {
 
 /** Codes where an immediate Retry is pointless (long window, must wait). */
 export function isLongWindowCode(code: QuotaErrorCode): boolean {
-  return code === 'anon_daily_limit' || code === 'auth_daily_limit' || code === 'auth_monthly_limit';
+  return (
+    code === 'anon_daily_limit' ||
+    code === 'auth_daily_limit' ||
+    code === 'auth_monthly_limit' ||
+    code === 'service_daily_limit'
+  );
 }
 
 function relativeTime(resetAt: string): string {
@@ -57,6 +63,8 @@ export function friendlyQuotaMessage(code: QuotaErrorCode, limit: number, resetA
       return `Sylla is still finishing your last reply — send this once that's done.`;
     case 'upload_daily_limit':
       return `You've used your ${limit} file uploads for today. Try again in ${wait}.`;
+    case 'service_daily_limit':
+      return `Sylla has reached its usage limit for today. Please try again in ${wait}.`;
   }
 }
 

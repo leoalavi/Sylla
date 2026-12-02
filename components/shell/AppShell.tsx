@@ -20,6 +20,7 @@ import { UnitContextPicker } from '@/components/shell/UnitContextPicker';
 import { useSupabaseSession } from '@/lib/supabase/use-session';
 import { getLegalUrls, SYLLA_DISCLAIMER } from '@/lib/sylla/config';
 import { useSignInUrl } from '@/lib/sylla/use-sign-in-url';
+import { ReviewBanner } from '@/components/review/ReviewBanner';
 
 const legal = getLegalUrls();
 
@@ -111,100 +112,103 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex h-dvh">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:text-white"
-      >
-        Skip to content
-      </a>
-      <ThemeController />
-      <StorageScopeSync />
-
-      {/* Desktop sidebar */}
-      <aside className="hidden h-full w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border/60 bg-card/60 p-4 lg:flex">
-        <BrandMark />
-        <Link
-          href="/chat"
-          onClick={() => bumpNewChat()}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover"
+    <div className="flex h-dvh flex-col">
+      <ReviewBanner />
+      <div className="flex min-h-0 flex-1">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:text-white"
         >
-          <Plus size={16} aria-hidden /> New chat
-        </Link>
-        <nav aria-label="Main" className="flex flex-col gap-0.5">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active = isActive(pathname, href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? 'page' : undefined}
-                className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors ${
- active
- ? 'bg-primary/10 font-medium text-primary'
- : 'text-muted-foreground hover:bg-hover'
- }`}
-              >
-                <Icon size={17} strokeWidth={active ? 2.2 : 1.8} aria-hidden />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="mt-auto flex flex-col gap-3">
-          <UnitContextPicker />
-          <AccountSection />
-          <p className="px-1 text-[10px] leading-snug text-faint">
-            {SYLLA_DISCLAIMER}
-          </p>
-          <p className="flex gap-3 px-1 text-[10px] text-faint">
-            <a href={legal.privacy} className="underline-offset-2 hover:underline">
-              Privacy
-            </a>
-            <a href={legal.terms} className="underline-offset-2 hover:underline">
-              Terms
-            </a>
-          </p>
-        </div>
-      </aside>
+          Skip to content
+        </a>
+        <ThemeController />
+        <StorageScopeSync />
 
-      <div className="flex h-full min-w-0 flex-1 flex-col">
-        {/* Mobile header */}
-        <header className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-border/60 bg-[var(--background)]/90 px-4 py-2.5 backdrop-blur lg:hidden">
+        {/* Desktop sidebar */}
+        <aside className="hidden h-full w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border/60 bg-card/60 p-4 lg:flex">
           <BrandMark />
-          <div className="w-44">
-            <UnitContextPicker compact />
+          <Link
+            href="/chat"
+            onClick={() => bumpNewChat()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover"
+          >
+            <Plus size={16} aria-hidden /> New chat
+          </Link>
+          <nav aria-label="Main" className="flex flex-col gap-0.5">
+            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+              const active = isActive(pathname, href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors ${
+   active
+   ? 'bg-primary/10 font-medium text-primary'
+   : 'text-muted-foreground hover:bg-hover'
+   }`}
+                >
+                  <Icon size={17} strokeWidth={active ? 2.2 : 1.8} aria-hidden />
+                  {label}
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="mt-auto flex flex-col gap-3">
+            <UnitContextPicker />
+            <AccountSection />
+            <p className="px-1 text-[10px] leading-snug text-faint">
+              {SYLLA_DISCLAIMER}
+            </p>
+            <p className="flex gap-3 px-1 text-[10px] text-faint">
+              <a href={legal.privacy} className="underline-offset-2 hover:underline">
+                Privacy
+              </a>
+              <a href={legal.terms} className="underline-offset-2 hover:underline">
+                Terms
+              </a>
+            </p>
           </div>
-        </header>
+        </aside>
 
-        <main id="main" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto pb-16 lg:pb-0">
-          {children}
-        </main>
+        <div className="flex h-full min-w-0 flex-1 flex-col">
+          {/* Mobile header */}
+          <header className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-border/60 bg-[var(--background)]/90 px-4 py-2.5 backdrop-blur lg:hidden">
+            <BrandMark />
+            <div className="w-44">
+              <UnitContextPicker compact />
+            </div>
+          </header>
 
-        {/* Mobile bottom tabs */}
-        <nav
-          aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border/60 bg-[var(--background)]/95 backdrop-blur lg:hidden"
-        >
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active = isActive(pathname, href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? 'page' : undefined}
-                className={`flex flex-col items-center gap-0.5 py-2 text-[10px] ${
- active
- ? 'font-medium text-primary'
- : 'text-faint'
- }`}
-              >
-                <Icon size={18} strokeWidth={active ? 2.2 : 1.8} aria-hidden />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
+          <main id="main" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto pb-16 lg:pb-0">
+            {children}
+          </main>
+
+          {/* Mobile bottom tabs */}
+          <nav
+            aria-label="Main"
+            className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border/60 bg-[var(--background)]/95 backdrop-blur lg:hidden"
+          >
+            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+              const active = isActive(pathname, href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex flex-col items-center gap-0.5 py-2 text-[10px] ${
+   active
+   ? 'font-medium text-primary'
+   : 'text-faint'
+   }`}
+                >
+                  <Icon size={18} strokeWidth={active ? 2.2 : 1.8} aria-hidden />
+                  {label}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
       </div>
     </div>
   );

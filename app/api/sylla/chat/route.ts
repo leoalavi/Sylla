@@ -22,6 +22,7 @@ import { formatStudentContext, loadStudentContext } from '@/lib/sylla/student-co
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
 import { readLimitedJson } from '@/lib/sylla/read-limited-json';
 import { createServerClient } from '@/lib/supabase/server';
+import { aiProviderMode, checkGlobalDailyCap, globalDailyRequestCap } from '@/lib/sylla/cost-controls';
 
 export const maxDuration = 30;
 
@@ -169,7 +170,7 @@ export async function POST(req: Request) {
   if (!filePolicy.ok) return jsonError(filePolicy.message, filePolicy.message.includes('Sign in') ? 403 : 400);
 
   const admin = getSupabaseAdminClient();
-  if (!admin && process.env.NODE_ENV === 'production' && process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+  if (!admin && process.env.NODE_ENV === 'production' && aiProviderMode() === 'gemini') {
     // Fail closed: without the service-role key no usage limit can be enforced,
     // and a real Gemini key would then serve unlimited requests at our cost.
     console.error('[sylla/chat] Refusing: real Gemini key configured but quota enforcement unavailable.');
@@ -209,6 +210,26 @@ export async function POST(req: Request) {
     }
 
     fileTextBlock = formatUntrustedDocument(part.filename, extraction.text, extraction.truncated);
+  }
+
+  // ---- 4b. Deployment-wide daily ceiling (lib/sylla/cost-controls.ts) ----
+  // Only when SYLLA_GLOBAL_DAILY_REQUEST_CAP is set (the review environment).
+  // Fails closed: if usage can't be counted, refuse rather than spend.
+  const globalCap = globalDailyRequestCap();
+  if (globalCap !== null && aiProviderMode() === 'gemini') {
+    const decision = await checkGlobalDailyCap(admin, globalCap);
+    if (!decision.allowed) {
+      if (decision.reason === 'unavailable') {
+        console.error('[sylla/chat] Refusing: global daily cap is set but usage could not be counted.');
+        return Response.json(
+          { error: 'service_unavailable', message: 'Sylla is temporarily unavailable. Please try again later.' },
+          { status: 503 },
+        );
+      }
+      return Response.json(buildQuotaErrorBody('service_daily_limit', decision.limit, decision.resetAt), {
+        status: 429,
+      });
+    }
   }
 
   // ---- 5. Chat quota reservation (the atomic gate) ----
@@ -253,7 +274,9 @@ export async function POST(req: Request) {
   const maxOutputTokens = isAuthenticated ? AUTH_LIMITS.maxOutputTokens : ANON_LIMITS.maxOutputTokens;
 
   // ---- 7. Generate ----
-  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+  // SYLLA_AI_PROVIDER=mock forces the canned reply even with a key configured
+  // (cost kill switch); no key at all also means mock.
+  if (aiProviderMode() === 'mock') {
     return createMockStreamResponse(() => finalize('succeeded'));
   }
 
@@ -290,7 +313,7 @@ export async function POST(req: Request) {
 }
 
 const MOCK_REPLY =
-  "Hi! I'm Sylla, your study planning assistant. I'm running in preview mode right now because no AI provider is configured yet (the developer needs to set GOOGLE_GENERATIVE_AI_API_KEY). Once connected, I can help you plan study sessions, break assignments into smaller tasks, and build weekly checklists.";
+  "Hi! I'm Sylla, your study planning assistant. I'm running in preview mode right now, so this is a sample reply rather than a real AI answer. When the AI is switched on, I can help you plan study sessions, break assignments into smaller tasks, and build weekly checklists.";
 
 /** Streams a canned reply word-by-word so the UI behaves like a real model. */
 function createMockStreamResponse(onDone: () => void) {
