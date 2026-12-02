@@ -55,6 +55,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();
   vi.stubEnv('GOOGLE_GENERATIVE_AI_API_KEY', 'test-key');
+  vi.stubEnv('SYLLA_AI_PROVIDER', 'gemini'); // live AI is opt-in
   vi.stubEnv('NODE_ENV', 'test');
   adminClient = null;
   getUserMock.mockResolvedValue({ data: { user: { id: STUDENT_A } } });

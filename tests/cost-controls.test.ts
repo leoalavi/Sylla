@@ -70,12 +70,18 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   vi.stubEnv('NODE_ENV', 'test');
   vi.stubEnv('GOOGLE_GENERATIVE_AI_API_KEY', 'test-key');
+  vi.stubEnv('SYLLA_AI_PROVIDER', 'gemini'); // live AI is opt-in
   adminClient = null;
 });
 
 describe('aiProviderMode', () => {
-  it('uses Gemini only when a key is set and mock is not forced', () => {
-    expect(aiProviderMode({ GOOGLE_GENERATIVE_AI_API_KEY: 'k' })).toBe('gemini');
+  it('uses Gemini only on an explicit opt-in with a key (fail-safe default)', () => {
+    // A configured key alone must NOT enable live AI (3 Dec 2026 containment).
+    expect(aiProviderMode({ GOOGLE_GENERATIVE_AI_API_KEY: 'k' })).toBe('mock');
+    expect(aiProviderMode({ GOOGLE_GENERATIVE_AI_API_KEY: 'k', SYLLA_AI_PROVIDER: 'gemini' })).toBe('gemini');
+    expect(aiProviderMode({ GOOGLE_GENERATIVE_AI_API_KEY: 'k', SYLLA_AI_PROVIDER: ' Gemini ' })).toBe('gemini');
+    expect(aiProviderMode({ SYLLA_AI_PROVIDER: 'gemini' })).toBe('mock');
+    expect(aiProviderMode({ GOOGLE_GENERATIVE_AI_API_KEY: 'k', SYLLA_AI_PROVIDER: 'live' })).toBe('mock');
     expect(aiProviderMode({})).toBe('mock');
     expect(aiProviderMode({ GOOGLE_GENERATIVE_AI_API_KEY: 'k', SYLLA_AI_PROVIDER: 'mock' })).toBe('mock');
     expect(aiProviderMode({ GOOGLE_GENERATIVE_AI_API_KEY: 'k', SYLLA_AI_PROVIDER: ' MOCK ' })).toBe('mock');

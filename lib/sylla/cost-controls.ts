@@ -8,15 +8,20 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  * (sylla_reserve_chat_request), and are all server-side. They do not rely on
  * Google Cloud budget alerts, which only notify and never stop spending.
  *
- *   SYLLA_AI_PROVIDER=mock               serve canned replies even when a Gemini
- *                                        key is configured (instant kill switch,
- *                                        no redeploy of code needed, only a var)
+ *   SYLLA_AI_PROVIDER=gemini             REQUIRED for live AI (opt-in since
+ *                                        3 Dec 2026). Anything else, including
+ *                                        unset, serves the clearly labelled
+ *                                        preview (mock) replies even when a
+ *                                        Gemini key is configured. Live AI stays
+ *                                        off until the provider's age, data and
+ *                                        billing terms are resolved
+ *                                        (docs/ai-compliance.md).
  *   SYLLA_GLOBAL_DAILY_REQUEST_CAP=<n>   at most n chat requests across ALL users
  *                                        in any rolling 24 hours. Fails closed:
  *                                        if it is set and usage can't be counted,
  *                                        Sylla refuses rather than spends.
  *
- * Unset, both keep today's production behaviour.
+ * Unset: preview (mock) replies and no global cap.
  */
 
 export type AiProviderMode = 'gemini' | 'mock';
@@ -24,8 +29,9 @@ export type AiProviderMode = 'gemini' | 'mock';
 type Env = Readonly<Record<string, string | undefined>>;
 
 export function aiProviderMode(env: Env = process.env): AiProviderMode {
-  if (env.SYLLA_AI_PROVIDER?.trim().toLowerCase() === 'mock') return 'mock';
-  return env.GOOGLE_GENERATIVE_AI_API_KEY ? 'gemini' : 'mock';
+  // Fail-safe: live AI only on an explicit opt-in AND with a key present.
+  const optedIn = env.SYLLA_AI_PROVIDER?.trim().toLowerCase() === 'gemini';
+  return optedIn && env.GOOGLE_GENERATIVE_AI_API_KEY ? 'gemini' : 'mock';
 }
 
 /** The configured global cap, or null when unset/invalid (no global cap). */
