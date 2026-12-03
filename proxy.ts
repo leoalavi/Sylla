@@ -74,5 +74,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Skip static assets and Next internals; API routes handle their own auth.
-  matcher: ['/((?!_next/|favicon.ico|api/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|json)$).*)'],
+  // Must stay the exact complement of STATIC_PATHS in next.config.ts plus
+  // /api (tests/csp-coverage.test.ts checks this). Next needs a literal here.
+  matcher: ['/((?!_next/|favicon\\.ico$|api/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|json)$).*)'],
 };
