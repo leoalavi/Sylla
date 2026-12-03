@@ -74,8 +74,15 @@ describe('production Worker config', () => {
     expect(config.name).toBe('sylla-production');
     expect(config.main).toBe('.open-next/worker.js');
     expect(config.vars.NEXT_PUBLIC_SYLLA_URL).toBe('https://sylla.syllabus-sync.app');
-    for (const key of ['ACCESS_REQUIRED', 'SYLLA_AI_PROVIDER', 'SYLLA_GLOBAL_DAILY_REQUEST_CAP', 'NEXT_PUBLIC_REVIEW_ENVIRONMENT']) {
+    for (const key of ['ACCESS_REQUIRED', 'NEXT_PUBLIC_REVIEW_ENVIRONMENT']) {
       expect(config.vars[key], key).toBeUndefined();
     }
+  });
+
+  it('sets the AI provider and a global daily cap explicitly (fail-safe)', () => {
+    // Unset, Gemini would run whenever a key exists, with no global ceiling.
+    expect(['mock', 'gemini']).toContain(config.vars.SYLLA_AI_PROVIDER);
+    const cap = Number(config.vars.SYLLA_GLOBAL_DAILY_REQUEST_CAP);
+    expect(Number.isInteger(cap) && cap > 0).toBe(true);
   });
 });

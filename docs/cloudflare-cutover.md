@@ -6,13 +6,13 @@ at least a week.
 
 ## Current state (30 Nov 2026)
 
-| | Vercel (live) | Cloudflare (standby) |
-|---|---|---|
-| Serves | `sylla.syllabus-sync.app` | `sylla-production.pouyaalavi1378.workers.dev` |
-| Account | Vercel team (`sylla` project) | Leo (`d630de52…9ea4`), Worker `sylla-production` |
-| Secrets | set | `GOOGLE_GENERATIVE_AI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SYLLA_IP_HASH_SALT` set 26 Nov |
-| Verified | — | real Gemini replies, anonymous cooldown (survives a cookie reset), shared Supabase, `/embed` framing limited to Syllabus Sync |
-| Not verifiable before cutover | — | signed-in mode: the `.syllabus-sync.app` session cookie is never sent to `workers.dev` |
+|                               | Vercel (live)                 | Cloudflare (standby)                                                                                                          |
+| ----------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Serves                        | `sylla.syllabus-sync.app`     | `sylla-production.pouyaalavi1378.workers.dev`                                                                                 |
+| Account                       | Vercel team (`sylla` project) | Leo (`d630de52…9ea4`), Worker `sylla-production`                                                                              |
+| Secrets                       | set                           | `GOOGLE_GENERATIVE_AI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SYLLA_IP_HASH_SALT` set 26 Nov                                  |
+| Verified                      | —                             | real Gemini replies, anonymous cooldown (survives a cookie reset), shared Supabase, `/embed` framing limited to Syllabus Sync |
+| Not verifiable before cutover | —                             | signed-in mode: the `.syllabus-sync.app` session cookie is never sent to `workers.dev`                                        |
 
 DNS today: `sylla` CNAME → `d7d1c31a817c29cd.vercel-dns-017.com`. **Record this before changing anything.**
 
@@ -23,7 +23,7 @@ DNS today: `sylla` CNAME → `d7d1c31a817c29cd.vercel-dns-017.com`. **Record thi
    npm ci && npm run cf:build && CLOUDFLARE_ACCOUNT_ID=d630de5216d2cdc67a6497b7fc709ea4 npx wrangler deploy
    ```
 2. **Check the Worker on `workers.dev`:**
-   - `/api/sylla/status` → `{"aiConfigured":true}`;
+   - `/api/sylla/status` → `{"aiConfigured":false}` (live AI is opt-in and off; preview replies);
    - a second anonymous message within 15 s → 429 `anon_cooldown`;
    - `curl -sI …/chat` shows the CSP, `X-Frame-Options: DENY` and HSTS;
    - `/embed` sends `frame-ancestors 'self' https://www.syllabus-sync.app https://syllabus-sync.app`.
@@ -31,6 +31,19 @@ DNS today: `sylla` CNAME → `d7d1c31a817c29cd.vercel-dns-017.com`. **Record thi
    ```bash
    npx wrangler deployments list --name sylla-production
    ```
+
+## Status, 3 Dec 2026: ready for cut-over (approval needed)
+
+Done and verified on `https://sylla-production.pouyaalavi1378.workers.dev`, which isn't the live domain:
+
+- [x] Isolated production build deployed as version `6fedb4fc-9c04-4482-83af-0ec990ca615f` (previous version `ff553235-18f7-4e2b-b254-2d88db4dc771`). No server credentials are in the bundle.
+- [x] `SYLLA_AI_PROVIDER=mock` and `SYLLA_GLOBAL_DAILY_REQUEST_CAP=500`; `/api/sylla/status` → `aiConfigured:false`; chat returns the labelled preview reply.
+- [x] HSTS and `X-Frame-Options: DENY` are set; `/embed` has `frame-ancestors 'self' https://www.syllabus-sync.app https://syllabus-sync.app`.
+- [x] User isolation and student context are covered by `tests/chat-route-security.test.ts`. Shared sign-in was verified on the review deployment with the same code; it can't be checked on `workers.dev`, because the cookie is scoped to `.syllabus-sync.app`. Check it right after the cut-over (below).
+- [x] Live Vercel (fallback) runs the same opt-in code (`52ae669`), so either side serves preview mode.
+- [ ] Known gap (separate hardening): Sylla's CSP still allows `'unsafe-inline'` scripts.
+
+Current DNS: `sylla` CNAME → `d7d1c31a817c29cd.vercel-dns-017.com` (needed for rollback).
 
 ## Cutover (founder, Cloudflare dashboard, Leo account)
 
@@ -41,7 +54,7 @@ DNS today: `sylla` CNAME → `d7d1c31a817c29cd.vercel-dns-017.com`. **Record thi
 ## Verify immediately (about 10 minutes)
 
 - [ ] `https://sylla.syllabus-sync.app/` loads with no console errors, and `server: cloudflare` is in the response headers.
-- [ ] Signed out: `/api/sylla/status` → `aiConfigured: true`; one message works, and a second within 15 s → 429.
+- [ ] Signed out: `/api/sylla/status` → `aiConfigured: false`; one message returns the labelled preview reply, and a second within 15 s → 429.
 - [ ] Sign in at `www.syllabus-sync.app`, then open Sylla: the unit picker shows **your** units, and asking "what is due soon?" lists your own deadlines.
 - [ ] Syllabus Sync → Sylla panel (bottom right) loads `/embed` and replies.
 - [ ] Settings → Privacy policy and Terms open the Syllabus Sync pages.
@@ -53,5 +66,7 @@ DNS today: `sylla` CNAME → `d7d1c31a817c29cd.vercel-dns-017.com`. **Record thi
 3. Vercel serves again within minutes. Nothing on Vercel was changed.
 
 ## After a week on Cloudflare
+
+Set `"workers_dev": false` in `wrangler.jsonc` and redeploy, so the Worker is served only on `sylla.syllabus-sync.app`.
 
 Disconnect the Vercel project's Git integration, but keep the project, so a `main` push doesn't deploy twice. Delete it only with founder approval.
