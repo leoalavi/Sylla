@@ -11,8 +11,11 @@ import { securityHeaders } from "./lib/security/headers";
 const nextConfig: NextConfig = {
   async headers() {
     return [
-      { source: "/((?!embed).*)", headers: securityHeaders({ embed: false }) },
-      { source: "/embed", headers: securityHeaders({ embed: true }) },
+      // API routes: full static headers, including a script-free CSP.
+      { source: "/api/:path*", headers: securityHeaders({ embed: false }) },
+      // Pages: the nonce-based CSP is set per request by proxy.ts.
+      { source: "/((?!embed|api/).*)", headers: securityHeaders({ embed: false, csp: false }) },
+      { source: "/embed", headers: securityHeaders({ embed: true, csp: false }) },
     ];
   },
 };

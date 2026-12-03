@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Work_Sans } from "next/font/google";
 import Script from "next/script";
+import { headers } from "next/headers";
 import "./globals.css";
 import { AppShell } from "@/components/shell/AppShell";
 import { Monitoring } from "@/components/monitoring/Monitoring";
@@ -33,11 +34,14 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Reading the request makes every page dynamic, which per-request CSP
+  // nonces require (see proxy.ts).
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <html
       lang="en"
@@ -48,7 +52,7 @@ export default function RootLayout({
         {/* Applies the stored theme before first paint (no flash).
             themeInitScript is a static compile-time constant — no user or
             external input reaches it. */}
-        <Script id="sylla-theme-init" strategy="beforeInteractive">
+        <Script id="sylla-theme-init" strategy="beforeInteractive" nonce={nonce}>
           {themeInitScript}
         </Script>
       </head>

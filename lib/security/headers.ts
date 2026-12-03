@@ -8,8 +8,8 @@
  *   render images, an AI reply cannot make the browser fetch an
  *   attacker-chosen URL (a prompt-injection data-exfiltration channel).
  * - connect-src is limited to Sylla and the configured Supabase origin.
- * - Scripts and styles allow 'unsafe-inline' because Next.js injects inline
- *   hydration scripts and Sylla does not use per-request nonces. React escapes
+ * - Scripts: per-request nonce + 'strict-dynamic' on pages (proxy.ts); no
+ *   'unsafe-inline'. Styles still allow 'unsafe-inline'. React escapes
  *   all rendered text and AI output goes through react-markdown, which does not
  *   render raw HTML.
  * - Only /embed may be framed, and only by Syllabus Sync.
@@ -29,7 +29,9 @@ export function embedFrameAncestors(env: NodeJS.ProcessEnv = process.env): strin
   const configured = env.SYLLA_FRAME_ANCESTORS?.trim();
   if (configured) return configured;
   const origins = [...SYLLABUS_SYNC_ORIGINS];
-  if (env.NODE_ENV !== 'production') origins.push('http://localhost:3000');
+  // Only an explicit development build relaxes anything (fail-safe: under
+  // OpenNext the proxy does not see NODE_ENV=production).
+  if (env.NODE_ENV === 'development') origins.push('http://localhost:3000');
   return origins.join(' ');
 }
 
@@ -44,10 +46,10 @@ function supabaseOrigins(env: NodeJS.ProcessEnv): string[] {
 }
 
 export function buildContentSecurityPolicy(
-  { embed }: { embed: boolean },
+  { embed, nonce }: { embed: boolean; nonce?: string },
   env: NodeJS.ProcessEnv = process.env,
 ): string {
-  const dev = env.NODE_ENV !== 'production';
+  const dev = env.NODE_ENV === 'development';
   // Monitoring hosts are added only when that service is configured.
   const sentry = sentryIngestOrigin(env.NEXT_PUBLIC_SENTRY_DSN);
   const analytics = cfWebAnalyticsToken(env.NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN);
@@ -58,7 +60,12 @@ export function buildContentSecurityPolicy(
   ];
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}${scriptExtra}`,
+    // Pages get a per-request nonce from proxy.ts (3 Dec 2026): only scripts
+    // carrying it, and scripts they load ('strict-dynamic'), may run. Without
+    // a nonce (API responses) no inline script is allowed at all.
+    nonce
+      ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}${scriptExtra}`
+      : `script-src 'self'${dev ? " 'unsafe-eval'" : ''}${scriptExtra}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
@@ -75,11 +82,13 @@ export function buildContentSecurityPolicy(
 }
 
 export function securityHeaders(
-  { embed }: { embed: boolean },
+  { embed, csp = true }: { embed: boolean; csp?: boolean },
   env: NodeJS.ProcessEnv = process.env,
 ): { key: string; value: string }[] {
   const headers = [
-    { key: 'Content-Security-Policy', value: buildContentSecurityPolicy({ embed }, env) },
+    // Pages get their nonce-based CSP from proxy.ts; sending a second static
+    // policy here would be enforced as well and block the nonced scripts.
+    ...(csp ? [{ key: 'Content-Security-Policy', value: buildContentSecurityPolicy({ embed }, env) }] : []),
     { key: 'X-Content-Type-Options', value: 'nosniff' },
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
     {
