@@ -1,8 +1,18 @@
 # Moving sylla.syllabus-sync.app from Vercel to Cloudflare
 
-**Status:** prepared, not done. DNS changes need founder action and approval.
-Vercel stays available as the fallback until the cutover has been verified for
-at least a week.
+**Status:** done on 7 Dec 2026. Cloudflare Worker `sylla-production` serves
+`sylla.syllabus-sync.app`; `workers.dev` and preview URLs are off. The Vercel
+deployment is kept as the rollback. The sections below from 30 Nov and 3 Dec are
+the record of how it was prepared.
+
+## Cut-over result (7 Dec 2026)
+
+- [x] Custom domain attached; DNS on Cloudflare, TLS valid, HTTP redirects to HTTPS.
+- [x] `workers.dev` and preview URLs disabled in the account and returning 404.
+- [x] `aiConfigured: false`; preview reply works; a second anonymous message within 15 s → 429 `anon_cooldown`. Cloudflare rejects a request that sends its own `cf-connecting-ip` (403).
+- [x] One CSP on every response checked. Cloudflare serves static files before the Worker, so theirs comes from `public/_headers`.
+- [x] Review hosts still redirect to Cloudflare Access; their Worker versions are unchanged.
+- [ ] Signed-in check (your own units and deadlines, standalone and in the panel).
 
 ## Current state (30 Nov 2026)
 
@@ -66,7 +76,5 @@ Current DNS: `sylla` CNAME → `d7d1c31a817c29cd.vercel-dns-017.com` (needed for
 3. Vercel serves again within minutes. Nothing on Vercel was changed.
 
 ## After a week on Cloudflare
-
-Set `"workers_dev": false` in `wrangler.jsonc` and redeploy, so the Worker is served only on `sylla.syllabus-sync.app`.
 
 Disconnect the Vercel project's Git integration, but keep the project, so a `main` push doesn't deploy twice. Delete it only with founder approval.
