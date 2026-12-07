@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { watchSession } from '@/lib/supabase/watch-session';
 
 export interface SessionState {
   /** false until the initial session check settles (or instantly when Supabase is unconfigured). */
@@ -21,29 +22,13 @@ export function useSupabaseSession(): SessionState {
     email: null,
   });
 
-  useEffect(() => {
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) return;
-
-    let cancelled = false;
-    supabase.auth.getSession().then(({ data }) => {
-      if (cancelled) return;
-      setState({
-        ready: true,
-        isSignedIn: Boolean(data.session),
-        email: data.session?.user.email ?? null,
-      });
-    });
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setState({ ready: true, isSignedIn: Boolean(session), email: session?.user.email ?? null });
-    });
-    return () => {
-      cancelled = true;
-      subscription.unsubscribe();
-    };
-  }, []);
+  useEffect(
+    () =>
+      watchSession((session) =>
+        setState({ ready: true, isSignedIn: Boolean(session), email: session?.user.email ?? null }),
+      ),
+    [],
+  );
 
   return state;
 }

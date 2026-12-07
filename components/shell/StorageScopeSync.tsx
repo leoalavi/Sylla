@@ -2,6 +2,8 @@
 
 import { useEffect } from 'react';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { watchSession } from '@/lib/supabase/watch-session';
+import { shareActivity } from '@/lib/sylla/shared-activity';
 import { scopeForUser, setStorageScope } from '@/lib/sylla/store';
 import { loadStudentUnits, setStudentUnits } from '@/lib/sylla/student-units';
 
@@ -12,6 +14,9 @@ import { loadStudentUnits, setStudentUnits } from '@/lib/sylla/student-units';
  * shows the previous person's history on a shared browser.
  *
  * Also loads the signed-in student's own units for the unit picker.
+ *
+ * While signed in, also tells Syllabus Sync's inactivity timer that the student
+ * is active.
  *
  * Renders nothing. Mounted once by AppShell, for both the standalone app and
  * the panel embedded in Syllabus Sync.
@@ -25,26 +30,27 @@ export function StorageScopeSync() {
       return;
     }
 
-    let cancelled = false;
     let loadedFor: string | null = null;
+    let stopSharing: (() => void) | null = null;
     const apply = (userId: string | undefined) => {
-      if (cancelled) return;
       setStorageScope(scopeForUser(userId));
       if (!userId) {
         loadedFor = null;
         setStudentUnits([]);
-      } else if (loadedFor !== userId) {
-        loadedFor = userId;
-        void loadStudentUnits(supabase, userId);
+        stopSharing?.();
+        stopSharing = null;
+      } else {
+        stopSharing ??= shareActivity();
+        if (loadedFor !== userId) {
+          loadedFor = userId;
+          void loadStudentUnits(supabase, userId);
+        }
       }
     };
-    supabase.auth.getSession().then(({ data }) => apply(data.session?.user.id));
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => apply(session?.user.id));
+    const stopWatching = watchSession((session) => apply(session?.user.id));
     return () => {
-      cancelled = true;
-      subscription.unsubscribe();
+      stopWatching();
+      stopSharing?.();
     };
   }, []);
 

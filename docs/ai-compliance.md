@@ -34,4 +34,5 @@ Checked 3 December 2026 against Google's current **Gemini API Additional Terms o
 
 - `SYLLA_AI_PROVIDER: "mock"`: explicit and fail-safe. Switch to `"gemini"` only after items 1–3 above are settled.
 - `SYLLA_GLOBAL_DAILY_REQUEST_CAP: "500"`: fails closed.
-- **The live domain is still on Vercel.** Its configuration can't be checked from here, because Vercel access isn't available. Treat it as uncontrolled until the Cloudflare cut-over (`docs/cloudflare-cutover.md`).
+- **The live domain is on Cloudflare** since 7 December 2026, so this configuration is what students get.
+- **Full switch-on checklist:** `docs/live-ai-requirements.md`.

@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { FREE_MESSAGE_LIMIT, FREE_MESSAGE_STORAGE_KEY } from '@/lib/sylla/config';
-import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { useSupabaseSession } from '@/lib/supabase/use-session';
 
 // The anonymous counter lives in localStorage, exposed to React through a
 // tiny external store so reads stay hydration-safe (server snapshot is 0).
@@ -45,44 +45,26 @@ function incrementStoredCount(): void {
  * STANDALONE MODE ONLY: the embedded assistant inside Syllabus Sync never
  * uses this hook — its users are always signed in via the host app session.
  *
- * Phase 1 is intentionally client-side only — it is a soft preview gate, not
- * a security boundary. TODO(phase 2): enforce the limit server-side in
- * /api/sylla/chat (and log sylla_usage_events) once the Supabase session is
- * shared with Syllabus Sync.
+ * This is only a hint for visitors. The real limits are enforced on the server
+ * (docs/quota-and-cost-control.md).
  */
 export function useAnonymousLimit() {
   const usedCount = useSyncExternalStore(subscribe, readStoredCount, () => 0);
-  // `ready` flips to true only on the client, after hydration.
-  const ready = useSyncExternalStore(
+  // Flips to true only on the client, after hydration.
+  const hydrated = useSyncExternalStore(
     subscribe,
     () => true,
     () => false,
   );
-  const [isSignedIn, setIsSignedIn] = useState(false);
-
-  useEffect(() => {
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) return;
-
-    let cancelled = false;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!cancelled) setIsSignedIn(Boolean(data.session));
-    });
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsSignedIn(Boolean(session));
-    });
-    return () => {
-      cancelled = true;
-      subscription.unsubscribe();
-    };
-  }, []);
+  const { ready: sessionReady, isSignedIn } = useSupabaseSession();
+  // Until the session check settles, nobody is treated as anonymous: a
+  // signed-in student must never be shown the free-message limit.
+  const ready = hydrated && sessionReady;
 
   const recordMessageSent = useCallback(() => {
-    if (isSignedIn) return;
+    if (!ready || isSignedIn) return;
     incrementStoredCount();
-  }, [isSignedIn]);
+  }, [ready, isSignedIn]);
 
   const remaining = Math.max(0, FREE_MESSAGE_LIMIT - usedCount);
   const limitReached = ready && !isSignedIn && remaining === 0;
