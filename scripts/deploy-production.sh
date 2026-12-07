@@ -56,6 +56,9 @@ for f in "$SRC/.env" "$SRC/.env.local" "$SRC/.env.production.local"; do
     if grep -rqF -- "$value" .open-next; then echo "  ✗ $key from $(basename "$f") is in the build output"; fail=1; fi
   done < "$f"
 done
+if grep -rqE 'sb_secret_[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]*InJvbGUiOiJzZXJ2aWNlX3JvbGUi' .open-next; then
+  echo "  ✗ a Supabase secret or service-role key is in the build output"; fail=1
+fi
 [[ "$fail" == 0 ]] || { echo "Server credentials found in the build output: not deploying."; exit 1; }
 echo "  ✓ no server credentials in the build output"
 
