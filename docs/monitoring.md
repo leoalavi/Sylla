@@ -24,18 +24,6 @@ The Sentry SDK (`@sentry/browser`, pinned to the version Syllabus Sync uses) is 
 
 **Server errors** still go only to Cloudflare's logs (`npx wrangler tail sylla-production`). The route logs error codes, never message text.
 
-## Founder actions
+## Switching it on
 
-1. **Create the Sentry project.** In the same free Sentry organisation as Syllabus Sync, create a second project, `sylla` (platform: Browser JavaScript). Then:
-   - Security & Privacy → turn on **Prevent Storing of IP Addresses**;
-   - keep the default data scrubbers on;
-   - add no pay-as-you-go budget.
-2. **Create the analytics site.** Cloudflare dashboard (Leo account) → Analytics & Logs → Web Analytics → Add a site → `sylla.syllabus-sync.app` → **manual JS snippet**. Copy only the token.
-3. **Store both values securely.** From the Syllabus Sync repo:
-
-   ```bash
-   scripts/configure-monitoring.sh both
-   ```
-
-   It asks for Syllabus Sync's two values, then Sylla's (leave one blank to skip it). The input is hidden and validated, and the file is gitignored with mode 600.
-4. **Rebuild and deploy with approval.** Then trigger a test error in a preview and confirm the Sentry event has no request body, no query string and no IP.
+Follow section 3 of `Syllabus-Sync/docs/HANDOVER.md`: one sitting covers both apps.

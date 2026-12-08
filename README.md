@@ -237,3 +237,7 @@ concurrency under genuine parallel load, file-upload limits, cleanup) — see
 
 <br/>
 <div/>
+
+## Running and releasing
+
+The handover guide for all three products is in Syllabus Sync: [docs/HANDOVER.md](https://github.com/leoalavi/syllabus-sync/blob/main/docs/HANDOVER.md).

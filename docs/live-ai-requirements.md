@@ -72,6 +72,8 @@ Anyone else gets labelled preview replies, and nothing they type reaches an AI p
 
 ## Switching on (after approval)
 
+0. In Syllabus Sync, publish the legal pages: set `status: 'published'` in `lib/legal/privacy-policy.ts` and `terms.ts`, update the live-AI row in privacy section 11, and deploy.
+
 1. In `wrangler.jsonc`: `SYLLA_AI_PROVIDER` to `"workers-ai"` (the cap of 50 is already set). Check the price in `lib/sylla/neuron-budget.ts` still matches Cloudflare's pricing page.
 2. `scripts/deploy-production.sh --deploy`.
 3. Open the switch in the Supabase SQL editor: `update app_config set value = 'true' where key = 'sylla_live_ai';`
