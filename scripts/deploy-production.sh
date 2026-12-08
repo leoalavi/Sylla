@@ -13,6 +13,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SRC="$(pwd)"
+export CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-d630de5216d2cdc67a6497b7fc709ea4}"
 DEPLOY="${1:-}"
 BUILD_DIR="${PRODUCTION_BUILD_DIR:-${TMPDIR:-/tmp}/sylla-production-build}"
 
