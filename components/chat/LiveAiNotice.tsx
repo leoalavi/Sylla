@@ -2,6 +2,7 @@
 
 import { AlertTriangle, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
+import { getLegalUrls } from '@/lib/sylla/config';
 import { useAIStatus } from '@/lib/sylla/use-ai-status';
 import { useSignInUrl } from '@/lib/sylla/use-sign-in-url';
 
@@ -16,6 +17,7 @@ export function LiveAiNotice() {
   if (!status || status.access === 'live') return null;
 
   if (status.access === 'consent') {
+    const legal = getLegalUrls();
     const provider = status.provider ?? 'our AI provider';
     const agree = async () => {
       setSaving(true);
@@ -45,11 +47,19 @@ export function LiveAiNotice() {
         <p>
           Your messages, the text of files you attach, and your Syllabus Sync units, deadlines and
           to-dos are sent to {provider} to write each reply. Don&apos;t include anything private, or
-          files you don&apos;t have the right to share.
+          files you don&apos;t have the right to share.{' '}
+          <a href={legal.privacy} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+            Privacy policy
+          </a>
+          {' · '}
+          <a href={legal.terms} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+            Terms
+          </a>
         </p>
         <p>
           Replies can be wrong. Check anything important with your unit guide or teaching staff, and
-          follow your university&apos;s rules on using AI. You can turn this off in Settings.
+          follow your university&apos;s rules on using AI. Sylla won&apos;t write work for you to hand in.
+          You can turn this off in Settings.
         </p>
         <label className="flex items-start gap-2">
           <input
@@ -58,7 +68,7 @@ export function LiveAiNotice() {
             checked={adult}
             onChange={(e) => setAdult(e.target.checked)}
           />
-          I&apos;m 18 or older and I agree.
+          I&apos;m 18 or older, and I agree to this and to the terms.
         </label>
         <button
           type="button"

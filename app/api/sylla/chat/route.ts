@@ -17,16 +17,24 @@ import { ANON_LIMITS, AUTH_LIMITS } from '@/lib/sylla/quota/limits';
 import { finalizeRequest, reserveChatQuota, reserveUploadQuota } from '@/lib/sylla/quota/service';
 import { validateFileUploadPolicy, validateMessageLength, type FilePartLike } from '@/lib/sylla/quota/validate';
 import { buildSyllaSystemPrompt } from '@/lib/sylla/prompts';
-import { buildModelInputMessages, formatUntrustedDocument } from '@/lib/sylla/model-input';
+import {
+  buildModelInputMessages,
+  fitToBytes,
+  formatUntrustedDocument,
+  MAX_CONTEXT_BYTES,
+  MAX_DOCUMENT_BYTES,
+} from '@/lib/sylla/model-input';
+import { checkNeuronBudget, MAX_INPUT_BYTES } from '@/lib/sylla/neuron-budget';
+import { truncateUtf8, utf8Bytes } from '@/lib/sylla/utf8';
 import { formatStudentContext, loadStudentContext } from '@/lib/sylla/student-context';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
 import { readLimitedJson } from '@/lib/sylla/read-limited-json';
 import { createServerClient } from '@/lib/supabase/server';
 import { resolveLiveAccess } from '@/lib/sylla/live-access';
-import { streamWorkersAi, workersAiModel } from '@/lib/sylla/workers-ai';
+import { friendlyWorkersAiError, streamWorkersAi, WorkersAiError, workersAiModel } from '@/lib/sylla/workers-ai';
 import { aiProviderMode, checkGlobalDailyCap, globalDailyRequestCap } from '@/lib/sylla/cost-controls';
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 // Payload sanity limit before any tier-specific truncation below.
 const MAX_MESSAGES = 40;
@@ -77,6 +85,13 @@ function clientIpHeader(requestHeaders: Headers): string | null {
 
 function jsonError(message: string, status: number) {
   return Response.json({ error: 'validation_error', message }, { status });
+}
+
+function unavailable() {
+  return Response.json(
+    { error: 'service_unavailable', message: 'Sylla is temporarily unavailable. Please try again later.' },
+    { status: 503 },
+  );
 }
 
 function findLastUserMessage(messages: UIMessage[]): UIMessage | undefined {
@@ -177,10 +192,7 @@ export async function POST(req: Request) {
     // Fail closed: without the service-role key no usage limit can be enforced,
     // and a real Gemini key would then serve unlimited requests at our cost.
     console.error('[sylla/chat] Refusing: live AI configured but quota enforcement unavailable.');
-    return Response.json(
-      { error: 'service_unavailable', message: 'Sylla is temporarily unavailable. Please try again later.' },
-      { status: 503 },
-    );
+    return unavailable();
   }
   if (!admin) {
     console.warn(
@@ -212,7 +224,13 @@ export async function POST(req: Request) {
       );
     }
 
-    fileTextBlock = formatUntrustedDocument(part.filename, extraction.text, extraction.truncated);
+    // Cut before wrapping, so the closing marker always survives.
+    const documentText = truncateUtf8(extraction.text, MAX_DOCUMENT_BYTES);
+    fileTextBlock = formatUntrustedDocument(
+      part.filename,
+      documentText,
+      extraction.truncated || documentText !== extraction.text,
+    );
   }
 
   // ---- 4a. May this person's message go to a live model at all? ----
@@ -221,18 +239,13 @@ export async function POST(req: Request) {
   const live = (await resolveLiveAccess(admin, user, mode)) === 'live';
 
   // ---- 4b. Deployment-wide daily ceiling (lib/sylla/cost-controls.ts) ----
-  // Only when SYLLA_GLOBAL_DAILY_REQUEST_CAP is set (the review environment).
   // Fails closed: if usage can't be counted, refuse rather than spend.
-  const globalCap = globalDailyRequestCap();
-  if (globalCap !== null && live) {
-    const decision = await checkGlobalDailyCap(admin, globalCap);
+  if (live) {
+    const decision = await checkGlobalDailyCap(admin, globalDailyRequestCap());
     if (!decision.allowed) {
       if (decision.reason === 'unavailable') {
-        console.error('[sylla/chat] Refusing: global daily cap is set but usage could not be counted.');
-        return Response.json(
-          { error: 'service_unavailable', message: 'Sylla is temporarily unavailable. Please try again later.' },
-          { status: 503 },
-        );
+        console.error('[sylla/chat] Refusing: live AI usage could not be counted.');
+        return unavailable();
       }
       return Response.json(buildQuotaErrorBody('service_daily_limit', decision.limit, decision.resetAt), {
         status: 429,
@@ -268,6 +281,19 @@ export async function POST(req: Request) {
     );
   }
 
+  // ---- 5b. Hard spending limit (lib/sylla/neuron-budget.ts) ----
+  if (live && mode === 'workers-ai') {
+    const budget = await checkNeuronBudget(admin, workersAiModel());
+    if (!budget.allowed) {
+      finalize('failed', 'budget_refused');
+      if (budget.reason === 'limit') {
+        return Response.json(buildQuotaErrorBody('service_daily_limit', 0, budget.resetAt), { status: 429 });
+      }
+      console.error('[sylla/chat] Refusing: the AI budget could not be checked.');
+      return unavailable();
+    }
+  }
+
   // ---- 6. Build model messages: inject extracted file text, strip the raw
   //      file blob (never send it to Gemini), and trim context. ----
   const modelInputMessages = buildModelInputMessages(
@@ -288,10 +314,17 @@ export async function POST(req: Request) {
 
   // Signed-in students get answers grounded in their own Syllabus Sync data
   // (read through RLS with their session; see lib/sylla/student-context.ts).
-  const studentContext = user ? formatStudentContext(await loadStudentContext(supabase, user.id)) : '';
+  const studentContext = user
+    ? truncateUtf8(formatStudentContext(await loadStudentContext(supabase, user.id)), MAX_CONTEXT_BYTES)
+    : '';
 
   const system = buildSyllaSystemPrompt({ studentContext });
-  const modelMessages = await convertToModelMessages(modelInputMessages);
+  const fitted = fitToBytes(modelInputMessages, MAX_INPUT_BYTES - utf8Bytes(system));
+  if (!fitted) {
+    finalize('failed', 'budget_refused');
+    return jsonError('That message is too long. Please shorten it.', 400);
+  }
+  const modelMessages = await convertToModelMessages(fitted);
 
   if (mode === 'workers-ai') {
     return createWorkersAiResponse({ system, messages: modelMessages, maxOutputTokens }, finalize);
@@ -346,12 +379,12 @@ function createWorkersAiResponse(
         finalize('succeeded', undefined, inputTokens, outputTokens);
       } catch (error) {
         // The error name only: a provider error can quote the prompt.
-        console.error('[sylla/chat] Workers AI error:', error instanceof Error ? error.name : 'unknown');
-        finalize('failed', 'stream_error');
+        console.error('[sylla/chat] Workers AI error:', error instanceof WorkersAiError ? error.reason : error instanceof Error ? error.name : 'unknown');
+        finalize('failed', error instanceof WorkersAiError ? error.reason : 'stream_error');
         throw error;
       }
     },
-    onError: () => 'Sylla hit a problem generating a reply. Please try again.',
+    onError: friendlyWorkersAiError,
   });
   return createUIMessageStreamResponse({ stream });
 }

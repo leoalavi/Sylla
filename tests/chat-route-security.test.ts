@@ -29,6 +29,11 @@ vi.mock('@/lib/sylla/live-access', () => ({
     mode === 'mock' ? 'off' : user ? 'live' : 'sign_in',
 }));
 vi.mock('@ai-sdk/google', () => ({ google: (model: string) => ({ model }) }));
+// Spending limits are tested in cost-controls.test.ts and neuron-budget.test.ts.
+vi.mock('@/lib/sylla/cost-controls', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/sylla/cost-controls')>()),
+  checkGlobalDailyCap: async () => ({ allowed: true }),
+}));
 vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => undefined, set: () => {} }),
   headers: async () => new Headers(),

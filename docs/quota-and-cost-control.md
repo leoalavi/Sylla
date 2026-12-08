@@ -1,4 +1,6 @@
-# Gemini chat: cost control and abuse prevention
+# AI chat: cost control and abuse prevention
+
+> Live AI is off. The chosen provider is Cloudflare Workers AI, whose hard spending limit and costs are in [live-ai-requirements.md](live-ai-requirements.md). Parts below about Google billing apply only if Gemini is ever used.
 
 Sylla's chat endpoint (`/api/sylla/chat`) enforces per-tier request limits,
 message-length caps, output-token caps, and file-upload restrictions
@@ -27,7 +29,10 @@ environment variables, how to deploy the schema, and how it was verified.
 | File upload | Max size | 5 MB |
 | File upload | Max PDF pages | 20 |
 | File upload | Uploads per rolling 24h | 2 |
-| File upload | Extracted text cap sent to the model | 20,000 characters |
+| File upload | Extracted text cap sent to the model | 20,000 characters or 16,000 bytes, whichever is less |
+| Everyone | Everything sent for one reply | 48,000 bytes |
+| Everyone | Live replies per rolling 24h, all users | 50 |
+| Everyone | Workers AI neurons per UTC day | 8,000 |
 
 **Authoritative source:** the numbers above are hardcoded inside the
 Postgres functions in

@@ -34,7 +34,7 @@
     // student's consent: docs/live-ai-requirements.md. The cap bounds total
     // daily cost across all users and fails closed.
     "SYLLA_AI_PROVIDER": "mock",
-    "SYLLA_GLOBAL_DAILY_REQUEST_CAP": "500",
+    "SYLLA_GLOBAL_DAILY_REQUEST_CAP": "50",
   },
 
   // Workers AI. Unused while SYLLA_AI_PROVIDER is "mock". Not inherited by the

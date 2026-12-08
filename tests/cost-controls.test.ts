@@ -50,7 +50,7 @@ vi.mock('@/lib/sylla/student-context', async (importOriginal) => {
 function fakeAdmin({ count, error = null, reserve = true }: { count: number | null; error?: unknown; reserve?: boolean }) {
   const chain: Record<string, unknown> = {};
   const result = { count, error, data: { created_at: '2026-12-01T00:00:00.000Z' } };
-  for (const m of ['select', 'eq', 'gte', 'order', 'limit']) chain[m] = () => chain;
+  for (const m of ['select', 'eq', 'neq', 'like', 'gte', 'order', 'limit']) chain[m] = () => chain;
   chain.maybeSingle = async () => result;
   chain.then = (resolve: (v: unknown) => void) => resolve(result);
   return {
@@ -94,12 +94,12 @@ describe('aiProviderMode', () => {
 });
 
 describe('globalDailyRequestCap', () => {
-  it('parses a non-negative integer and ignores anything else', () => {
-    expect(globalDailyRequestCap({})).toBeNull();
+  it('parses a non-negative integer and otherwise uses the default', () => {
+    expect(globalDailyRequestCap({})).toBe(50);
     expect(globalDailyRequestCap({ SYLLA_GLOBAL_DAILY_REQUEST_CAP: '150' })).toBe(150);
     expect(globalDailyRequestCap({ SYLLA_GLOBAL_DAILY_REQUEST_CAP: '0' })).toBe(0);
-    expect(globalDailyRequestCap({ SYLLA_GLOBAL_DAILY_REQUEST_CAP: '-1' })).toBeNull();
-    expect(globalDailyRequestCap({ SYLLA_GLOBAL_DAILY_REQUEST_CAP: 'lots' })).toBeNull();
+    expect(globalDailyRequestCap({ SYLLA_GLOBAL_DAILY_REQUEST_CAP: '-1' })).toBe(50);
+    expect(globalDailyRequestCap({ SYLLA_GLOBAL_DAILY_REQUEST_CAP: 'lots' })).toBe(50);
   });
 });
 

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aiProviderMode } from '@/lib/sylla/cost-controls';
 import { AI_CONSENT_VERSION, resolveLiveAccess } from '@/lib/sylla/live-access';
-import { parseWorkersAiStream, type WorkersAiChunk } from '@/lib/sylla/workers-ai';
+import { friendlyWorkersAiError, parseWorkersAiStream, WorkersAiError, type WorkersAiChunk } from '@/lib/sylla/workers-ai';
 
 const getUserMock = vi.fn();
 let admin: unknown = null;
@@ -133,5 +133,22 @@ describe('parseWorkersAiStream', () => {
       { type: 'text', text: 'ahead' },
       { type: 'usage', inputTokens: 31, outputTokens: 20 },
     ]);
+  });
+
+  const drain = async (stream: ReadableStream<Uint8Array>, deadline?: number) => {
+    for await (const chunk of parseWorkersAiStream(stream, deadline)) void chunk;
+  };
+  it('gives up on a reply that stalls, and stops the provider', async () => {
+    const cancel = vi.fn();
+    const stalled = new ReadableStream<Uint8Array>({ cancel });
+    await expect(drain(stalled, Date.now() + 20)).rejects.toMatchObject({ reason: 'provider_timeout' });
+    expect(cancel).toHaveBeenCalled();
+  });
+  it('treats a reply with no text as a failure', async () => {
+    await expect(drain(new Response('data: [DONE]\n').body!)).rejects.toMatchObject({ reason: 'provider_empty' });
+  });
+  it('never shows the provider’s own error text', () => {
+    expect(friendlyWorkersAiError(new Error('prompt: my secret'))).not.toContain('secret');
+    expect(friendlyWorkersAiError(new WorkersAiError('provider_allowance'))).toContain('limit for today');
   });
 });

@@ -17,12 +17,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  *                                        billing terms are resolved
  *                                        (docs/ai-compliance.md). Necessary but
  *                                        not sufficient: see live-access.ts.
- *   SYLLA_GLOBAL_DAILY_REQUEST_CAP=<n>   at most n chat requests across ALL users
- *                                        in any rolling 24 hours. Fails closed:
- *                                        if it is set and usage can't be counted,
+ *   SYLLA_GLOBAL_DAILY_REQUEST_CAP=<n>   at most n live AI replies across ALL users
+ *                                        in any rolling 24 hours (default 50).
+ *                                        Fails closed: if usage can't be counted,
  *                                        Sylla refuses rather than spends.
  *
- * Unset: preview (mock) replies and no global cap.
+ * Workers AI also has a hard spending limit: neuron-budget.ts.
  */
 
 export type AiProviderMode = 'gemini' | 'workers-ai' | 'mock';
@@ -36,12 +36,13 @@ export function aiProviderMode(env: Env = process.env): AiProviderMode {
   return choice === 'gemini' && env.GOOGLE_GENERATIVE_AI_API_KEY ? 'gemini' : 'mock';
 }
 
-/** The configured global cap, or null when unset/invalid (no global cap). */
-export function globalDailyRequestCap(env: Env = process.env): number | null {
+const DEFAULT_GLOBAL_DAILY_CAP = 50;
+
+/** The global cap on live replies; the default when unset or invalid. */
+export function globalDailyRequestCap(env: Env = process.env): number {
   const raw = env.SYLLA_GLOBAL_DAILY_REQUEST_CAP?.trim();
-  if (!raw) return null;
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 0 ? n : null;
+  const n = raw ? Number(raw) : NaN;
+  return Number.isInteger(n) && n >= 0 ? n : DEFAULT_GLOBAL_DAILY_CAP;
 }
 
 export const GLOBAL_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -52,8 +53,9 @@ export type GlobalCapDecision =
   | { allowed: false; reason: 'unavailable' };
 
 /**
- * Counts chat requests (every status: reserved, succeeded and failed all may
- * have cost tokens) in the last 24 hours and compares with the cap.
+ * Counts live chat requests (every status: reserved, succeeded and failed all
+ * may have cost tokens) in the last 24 hours and compares with the cap. Preview
+ * replies cost nothing and don't count, so visitors can't use up the cap.
  *
  * The check runs before the per-identity reservation; concurrent requests can
  * overshoot by at most the number in flight, which the per-identity
@@ -70,6 +72,7 @@ export async function checkGlobalDailyCap(
     .from('sylla_ai_requests')
     .select('id', { count: 'exact', head: true })
     .eq('kind', 'chat')
+    .neq('model', 'preview')
     .gte('created_at', since);
   if (error || typeof count !== 'number') return { allowed: false, reason: 'unavailable' };
   if (count < cap) return { allowed: true };
@@ -79,6 +82,7 @@ export async function checkGlobalDailyCap(
     .from('sylla_ai_requests')
     .select('created_at')
     .eq('kind', 'chat')
+    .neq('model', 'preview')
     .gte('created_at', since)
     .order('created_at', { ascending: true })
     .limit(1)

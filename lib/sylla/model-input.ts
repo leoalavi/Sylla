@@ -16,6 +16,12 @@
 //     per-message character limit.
 
 import type { UIMessage } from 'ai';
+import { utf8Bytes } from '@/lib/sylla/utf8';
+
+/** Document text sent to the model, in bytes (so it also bounds tokens). */
+export const MAX_DOCUMENT_BYTES = 16_000;
+/** The student's Syllabus Sync data sent to the model, in bytes. */
+export const MAX_CONTEXT_BYTES = 12_000;
 
 export interface ModelInputLimits {
   maxContextMessages: number;
@@ -92,4 +98,22 @@ export function buildModelInputMessages(
   // Start the conversation with the student's turn.
   while (recent.length > 1 && recent[0].role !== 'user') recent.shift();
   return recent;
+}
+
+/**
+ * Keeps the latest message and as much recent history as fits in `maxBytes`.
+ * Null if even the latest message doesn't fit.
+ */
+export function fitToBytes(messages: UIMessage[], maxBytes: number): UIMessage[] | null {
+  let used = 0;
+  let start = messages.length;
+  while (start > 0) {
+    used += utf8Bytes(textOfMessage(messages[start - 1]));
+    if (used > maxBytes) break;
+    start--;
+  }
+  if (start === messages.length) return null;
+  const kept = messages.slice(start);
+  while (kept.length > 1 && kept[0].role !== 'user') kept.shift();
+  return kept;
 }
