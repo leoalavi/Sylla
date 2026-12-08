@@ -29,14 +29,17 @@
     "NEXT_PUBLIC_AUTH_COOKIE_DOMAIN": ".syllabus-sync.app",
     "NEXT_PUBLIC_SYLLABUS_SYNC_URL": "https://www.syllabus-sync.app",
     "NEXT_PUBLIC_SYLLA_URL": "https://sylla.syllabus-sync.app",
-    // Explicit (3 Dec 2026). Live AI is opt-in in code: only "gemini" enables
-    // it; unset or anything else means preview replies. "mock" until the
-    // founder confirms the Gemini paid-tier data terms (docs/ai-compliance.md);
-    // then set "gemini" and redeploy. The cap bounds total daily cost across
-    // all users on top of the per-user quotas, and fails closed.
+    // Live AI is OFF: "mock" means preview replies. Switching it on
+    // ("workers-ai", or "gemini") also needs the database switch and each
+    // student's consent: docs/live-ai-requirements.md. The cap bounds total
+    // daily cost across all users and fails closed.
     "SYLLA_AI_PROVIDER": "mock",
     "SYLLA_GLOBAL_DAILY_REQUEST_CAP": "500",
   },
+
+  // Workers AI. Unused while SYLLA_AI_PROVIDER is "mock". Not inherited by the
+  // review environment.
+  "ai": { "binding": "AI" },
 
   "observability": {
     "enabled": true,

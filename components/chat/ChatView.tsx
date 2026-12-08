@@ -2,10 +2,10 @@
 
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, type FileUIPart, type UIMessage } from 'ai';
-import { AlertTriangle } from 'lucide-react';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ChatComposer } from '@/components/chat/ChatComposer';
 import { ChatMessageItem, messageText } from '@/components/chat/ChatMessageItem';
+import { LiveAiNotice } from '@/components/chat/LiveAiNotice';
 import { SyllaEmptyState } from '@/components/sylla/SyllaEmptyState';
 import { getConversation, createConversation, saveConversationMessages } from '@/lib/sylla/stores/conversations';
 import { useSignInUrl } from '@/lib/sylla/use-sign-in-url';
@@ -13,7 +13,6 @@ import { ANON_LIMITS, AUTH_LIMITS } from '@/lib/sylla/quota/limits';
 import { isAnonExhaustionCode, isLongWindowCode } from '@/lib/sylla/quota/errors';
 import { parseQuotaError } from '@/lib/sylla/quota/parse-error';
 import { activeUnitStore } from '@/lib/sylla/stores/unit-context';
-import { useAIConfigured } from '@/lib/sylla/use-ai-status';
 import type { StoredMessage } from '@/lib/sylla/types';
 import { useSupabaseSession } from '@/lib/supabase/use-session';
 
@@ -76,7 +75,6 @@ export function ChatView({
     transport: new DefaultChatTransport({ api: '/api/sylla/chat' }),
   });
 
-  const aiConfigured = useAIConfigured();
   const isBusy = status === 'submitted' || status === 'streaming';
   const quotaError = parseQuotaError(error);
 
@@ -137,16 +135,7 @@ export function ChatView({
         onScroll={handleScroll}
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-6"
       >
-        {aiConfigured === false && (
-          <p
-            role="status"
-            className="mx-auto flex w-fit items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs text-warning"
-          >
-            <AlertTriangle size={13} aria-hidden />
-            AI preview mode: replies are fixed sample text, not AI-generated. Live AI is
-            switched off for now.
-          </p>
-        )}
+        <LiveAiNotice />
 
         {messages.length === 0 ? (
           <SyllaEmptyState onSelectPrompt={handleSend} disabled={gated || isBusy} />

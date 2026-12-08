@@ -23,6 +23,11 @@ vi.mock('ai', async (importOriginal) => {
     createUIMessageStreamResponse: () => new Response('ok', { status: 200 }),
   };
 });
+// Who may use live AI is tested in live-access.test.ts; here everyone signed in may.
+vi.mock('@/lib/sylla/live-access', () => ({
+  resolveLiveAccess: async (_admin: unknown, user: unknown, mode: string) =>
+    mode === 'mock' ? 'off' : user ? 'live' : 'sign_in',
+}));
 vi.mock('@ai-sdk/google', () => ({ google: (model: string) => ({ model }) }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => undefined, set: () => {} }),
@@ -157,12 +162,12 @@ describe('POST /api/sylla/chat', () => {
     expect(args.system).toMatch(/\n<student_context>\n[\s\S]*COMP1000[\s\S]*<\/student_context>$/);
   });
 
-  it('loads no student context for signed-out visitors', async () => {
+  it('never sends a signed-out visitor to the model', async () => {
     getUserMock.mockResolvedValue({ data: { user: null } });
-    await POST(chatRequest({ messages: [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }] }));
+    const res = await POST(chatRequest({ messages: [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }] }));
+    expect(res.status).toBe(200); // the preview reply
     expect(loadStudentContextMock).not.toHaveBeenCalled();
-    const args = streamTextMock.mock.calls[0][0] as { system: string };
-    expect(args.system).not.toMatch(/\n<student_context>\n/);
+    expect(streamTextMock).not.toHaveBeenCalled();
   });
 
   it('rejects file uploads from signed-out visitors', async () => {

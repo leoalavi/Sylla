@@ -24,6 +24,11 @@ vi.mock('ai', async (importOriginal) => {
     toUIMessageStream: () => new ReadableStream({ start: (c) => c.close() }),
   };
 });
+// Who may use live AI is tested in live-access.test.ts; here everyone signed in may.
+vi.mock('@/lib/sylla/live-access', () => ({
+  resolveLiveAccess: async (_admin: unknown, user: unknown, mode: string) =>
+    mode === 'mock' ? 'off' : user ? 'live' : 'sign_in',
+}));
 vi.mock('@ai-sdk/google', () => ({ google: (model: string) => ({ model }) }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => undefined, set: () => {} }),

@@ -11,7 +11,7 @@ import {
   updateSettings,
   useSettings,
 } from '@/lib/sylla/stores/settings';
-import { useAIConfigured } from '@/lib/sylla/use-ai-status';
+import { useAIStatus } from '@/lib/sylla/use-ai-status';
 import type { ExplanationDepth, MockScenario, ResponseStyle, ThemePreference } from '@/lib/sylla/types';
 
 const legal = getLegalUrls();
@@ -66,7 +66,8 @@ export function SettingsScreen() {
   const settings = useSettings();
   const session = useSupabaseSession();
   const signInUrl = useSignInUrl();
-  const aiConfigured = useAIConfigured();
+  const { status: aiStatus, refresh: refreshAiStatus } = useAIStatus();
+  const aiConfigured = aiStatus?.aiConfigured ?? null;
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [cleared, setCleared] = useState(false);
   const sendOnEnterLabelId = useId();
@@ -215,7 +216,16 @@ export function SettingsScreen() {
           ) : aiConfigured ? (
             <>
               <span className={badgeLive}>Live AI mode</span>
-              <span className={hint}>Chat uses the configured AI provider.</span>
+              <span className={hint}>Chat replies come from {aiStatus?.provider ?? 'an AI provider'}.</span>
+              <button
+                type="button"
+                className="text-xs underline underline-offset-2"
+                onClick={() =>
+                  void fetch('/api/sylla/consent', { method: 'DELETE' }).then(() => refreshAiStatus())
+                }
+              >
+                Turn off live AI
+              </button>
             </>
           ) : (
             <>

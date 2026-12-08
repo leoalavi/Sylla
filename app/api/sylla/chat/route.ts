@@ -22,6 +22,8 @@ import { formatStudentContext, loadStudentContext } from '@/lib/sylla/student-co
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
 import { readLimitedJson } from '@/lib/sylla/read-limited-json';
 import { createServerClient } from '@/lib/supabase/server';
+import { resolveLiveAccess } from '@/lib/sylla/live-access';
+import { streamWorkersAi, workersAiModel } from '@/lib/sylla/workers-ai';
 import { aiProviderMode, checkGlobalDailyCap, globalDailyRequestCap } from '@/lib/sylla/cost-controls';
 
 export const maxDuration = 30;
@@ -170,10 +172,11 @@ export async function POST(req: Request) {
   if (!filePolicy.ok) return jsonError(filePolicy.message, filePolicy.message.includes('Sign in') ? 403 : 400);
 
   const admin = getSupabaseAdminClient();
-  if (!admin && process.env.NODE_ENV === 'production' && aiProviderMode() === 'gemini') {
+  const mode = aiProviderMode();
+  if (!admin && process.env.NODE_ENV === 'production' && mode !== 'mock') {
     // Fail closed: without the service-role key no usage limit can be enforced,
     // and a real Gemini key would then serve unlimited requests at our cost.
-    console.error('[sylla/chat] Refusing: real Gemini key configured but quota enforcement unavailable.');
+    console.error('[sylla/chat] Refusing: live AI configured but quota enforcement unavailable.');
     return Response.json(
       { error: 'service_unavailable', message: 'Sylla is temporarily unavailable. Please try again later.' },
       { status: 503 },
@@ -212,11 +215,16 @@ export async function POST(req: Request) {
     fileTextBlock = formatUntrustedDocument(part.filename, extraction.text, extraction.truncated);
   }
 
+  // ---- 4a. May this person's message go to a live model at all? ----
+  // Signed in, 18+ confirmed, notice accepted, kill switch on. Otherwise they
+  // get the preview reply (lib/sylla/live-access.ts).
+  const live = (await resolveLiveAccess(admin, user, mode)) === 'live';
+
   // ---- 4b. Deployment-wide daily ceiling (lib/sylla/cost-controls.ts) ----
   // Only when SYLLA_GLOBAL_DAILY_REQUEST_CAP is set (the review environment).
   // Fails closed: if usage can't be counted, refuse rather than spend.
   const globalCap = globalDailyRequestCap();
-  if (globalCap !== null && aiProviderMode() === 'gemini') {
+  if (globalCap !== null && live) {
     const decision = await checkGlobalDailyCap(admin, globalCap);
     if (!decision.allowed) {
       if (decision.reason === 'unavailable') {
@@ -236,7 +244,7 @@ export async function POST(req: Request) {
   let chatRequestId: string | null = null;
   if (admin) {
     const decision = await reserveChatQuota(admin, identity, {
-      model: GEMINI_MODEL,
+      model: !live ? 'preview' : mode === 'workers-ai' ? workersAiModel() : GEMINI_MODEL,
       inputChars: userText.length,
     });
     if (!decision.allowed) {
@@ -274,9 +282,7 @@ export async function POST(req: Request) {
   const maxOutputTokens = isAuthenticated ? AUTH_LIMITS.maxOutputTokens : ANON_LIMITS.maxOutputTokens;
 
   // ---- 7. Generate ----
-  // SYLLA_AI_PROVIDER=mock forces the canned reply even with a key configured
-  // (cost kill switch); no key at all also means mock.
-  if (aiProviderMode() === 'mock') {
+  if (!live) {
     return createMockStreamResponse(() => finalize('succeeded'));
   }
 
@@ -284,13 +290,20 @@ export async function POST(req: Request) {
   // (read through RLS with their session; see lib/sylla/student-context.ts).
   const studentContext = user ? formatStudentContext(await loadStudentContext(supabase, user.id)) : '';
 
+  const system = buildSyllaSystemPrompt({ studentContext });
+  const modelMessages = await convertToModelMessages(modelInputMessages);
+
+  if (mode === 'workers-ai') {
+    return createWorkersAiResponse({ system, messages: modelMessages, maxOutputTokens }, finalize);
+  }
+
   const result = streamText({
     model: google(GEMINI_MODEL),
-    system: buildSyllaSystemPrompt({ studentContext }),
-    messages: await convertToModelMessages(modelInputMessages),
+    system,
+    messages: modelMessages,
     maxOutputTokens,
     onError: ({ error }) => {
-      console.error('[sylla/chat] streamText error:', error);
+      console.error('[sylla/chat] streamText error:', error instanceof Error ? error.name : 'unknown');
       finalize('failed', 'stream_error');
     },
     onAbort: () => {
@@ -305,11 +318,42 @@ export async function POST(req: Request) {
     stream: toUIMessageStream({
       stream: result.stream,
       onError: (error) => {
-        console.error('[sylla/chat] stream conversion error:', error);
+        console.error('[sylla/chat] stream conversion error:', error instanceof Error ? error.name : 'unknown');
         return 'Sylla hit a problem generating a reply. Please try again.';
       },
     }),
   });
+}
+
+/** Streams a Cloudflare Workers AI reply in the chat's own stream format. */
+function createWorkersAiResponse(
+  input: Parameters<typeof streamWorkersAi>[0],
+  finalize: (status: 'succeeded' | 'failed', errorCode?: string, inTokens?: number, outTokens?: number) => void,
+) {
+  const stream = createUIMessageStream({
+    async execute({ writer }) {
+      const id = 'reply';
+      let inputTokens: number | undefined;
+      let outputTokens: number | undefined;
+      try {
+        const chunks = await streamWorkersAi(input);
+        writer.write({ type: 'text-start', id });
+        for await (const chunk of chunks) {
+          if (chunk.type === 'text') writer.write({ type: 'text-delta', id, delta: chunk.text });
+          else ({ inputTokens, outputTokens } = chunk);
+        }
+        writer.write({ type: 'text-end', id });
+        finalize('succeeded', undefined, inputTokens, outputTokens);
+      } catch (error) {
+        // The error name only: a provider error can quote the prompt.
+        console.error('[sylla/chat] Workers AI error:', error instanceof Error ? error.name : 'unknown');
+        finalize('failed', 'stream_error');
+        throw error;
+      }
+    },
+    onError: () => 'Sylla hit a problem generating a reply. Please try again.',
+  });
+  return createUIMessageStreamResponse({ stream });
 }
 
 const MOCK_REPLY =

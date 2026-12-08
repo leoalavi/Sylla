@@ -36,3 +36,15 @@ Checked 3 December 2026 against Google's current **Gemini API Additional Terms o
 - `SYLLA_GLOBAL_DAILY_REQUEST_CAP: "500"`: fails closed.
 - **The live domain is on Cloudflare** since 7 December 2026, so this configuration is what students get.
 - **Full switch-on checklist:** `docs/live-ai-requirements.md`.
+
+## Other providers (checked 8 December 2026)
+
+| Provider | Finding | Source |
+| --- | --- | --- |
+| Gemini API | Unchanged: 18+, and not "likely to be accessed by" under-18s | https://aistudio.google.com/docs/terms (effective 23 Mar 2026) |
+| Cloudflare Workers AI | Doesn't train on customer content; zero retention for ordinary inference; 10,000 neurons a day free, then errors on the Free plan and charges on Paid | https://developers.cloudflare.com/workers-ai/platform/data-usage/ and https://developers.cloudflare.com/workers-ai/platform/pricing/ |
+| Anthropic | Minors allowed with age verification, moderation, monitoring and AI disclosure | https://support.claude.com/en/articles/9307344 |
+| OpenAI | Minors only with a parent's or guardian's consent | https://openai.com/policies/services-agreement/ (effective 1 Jan 2026) |
+| Mistral | Same as OpenAI | https://legal.mistral.ai/terms/commercial-terms-of-service (effective 25 Sep 2026) |
+
+Not read: Cloudflare's subscription agreement, OpenAI's service-specific terms, and the licences of individual open models.
