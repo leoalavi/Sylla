@@ -22,7 +22,7 @@ The Sentry SDK (`@sentry/browser`, pinned to the version Syllabus Sync uses) is 
   - click breadcrumbs keep only the element selector.
 - **No performance tracing** (`tracesSampleRate: 0`) and **no Session Replay** (the integration is never added).
 
-**Server errors** still go only to platform logs (Vercel runtime logs, or `wrangler tail sylla-production`). The route logs error codes, never message text.
+**Server errors** still go only to Cloudflare's logs (`npx wrangler tail sylla-production`). The route logs error codes, never message text.
 
 ## Founder actions
 
@@ -34,11 +34,8 @@ The Sentry SDK (`@sentry/browser`, pinned to the version Syllabus Sync uses) is 
 3. **Store both values securely.** From the Syllabus Sync repo:
 
    ```bash
-   scripts/configure-monitoring.sh ../Sylla/.env.production.local
+   scripts/configure-monitoring.sh both
    ```
 
-   The input is hidden and validated, and the file is gitignored with mode 600.
-4. **Build-time variables on each platform:**
-   - **Vercel** (current production): add the same two variables under Project → Settings → Environment Variables (Production) in the dashboard.
-   - **Cloudflare:** the Worker build reads `.env.production.local`.
-5. **Rebuild and deploy with approval.** Then trigger a test error in a preview and confirm the Sentry event has no request body, no query string and no IP.
+   It asks for Syllabus Sync's two values, then Sylla's (leave one blank to skip it). The input is hidden and validated, and the file is gitignored with mode 600.
+4. **Rebuild and deploy with approval.** Then trigger a test error in a preview and confirm the Sentry event has no request body, no query string and no IP.

@@ -6,11 +6,22 @@
 
 | | Cloudflare Workers AI (recommended) | Gemini API |
 | --- | --- | --- |
-| Cost | Free allowance: 10,000 units ("neurons") a day, roughly 100 to 250 Sylla replies. On the Workers **Free** plan it then stops; on Workers **Paid** it bills US$0.011 per 1,000 | Needs a billed Google Cloud project |
+| Cost | Free allowance: 10,000 units ("neurons") a day, enough for at least 100 of the longest Sylla replies. On the Workers **Free** plan it then stops; on Workers **Paid** it bills US$0.011 per 1,000 | Needs a billed Google Cloud project |
 | Trains on students' messages | No, and keeps none for ordinary requests | Paid: no. Free tier: yes, with human review |
-| Under-18s | No age rule on its data-usage page; **the wider Cloudflare agreement hasn't been checked** | Must be 18+, and not in a service "likely to be accessed by" under-18s. Some first-years are 17, so an 18+ tick box may not be enough |
+| Under-18s | No age rule in its customer agreement or developer terms (read 8 December). Its privacy policy says its services aren't aimed at under-18s, so **the 18+ lock stays** | Must be 18+, and not in a service "likely to be accessed by" under-18s. Some first-years are 17, so an 18+ tick box may not be enough |
 | API key to protect | None | Yes |
-| Answer quality | Good for planning and explaining; weaker than Gemini on hard subject questions | Better |
+| Answer quality | Good in a small test (below) | Not tested |
+
+**Model: Gemma 4 26B** (`@cf/google/gemma-4-26b-a4b-it`, Apache 2.0). On 8 December, Sylla's instructions and ten invented student questions were put to four models, once each:
+
+| Model | Result | Average wait | Units per reply |
+| --- | --- | --- | --- |
+| **Gemma 4 26B** | Best. Wouldn't invent references, refused to ghost-write but offered help, ignored an injected instruction, gave Australian crisis numbers | 10 s | 15 |
+| gpt-oss-120b | Gave paper references from memory; flat refusal on the essay; misread a deadline | 7 s | 46 |
+| GLM 4.7 Flash | Wrong numbers in a probability question, invented references | 15 s | 16 |
+| Qwen3 30B | Withdrawn by Cloudflare on 20 November | | |
+
+Ten questions once each is a screening, not proof. Waits are for whole replies. Cloudflare retires models, so check Gemma is still listed before switching on.
 
 OpenAI and Mistral allow under-18s only with a parent's consent. Anthropic allows minors with extra safeguards. All three are paid. Sources and dates: `ai-compliance.md`.
 
@@ -24,7 +35,7 @@ Anyone else gets labelled preview replies, and nothing they type reaches an AI p
 
 ## Before switching on
 
-- [ ] 👤 Choose the provider. If Cloudflare: check the plan (Free or Paid) and the Cloudflare agreement's age terms.
+- [ ] 👤 Choose the provider. If Cloudflare: check the account's plan. Workers **Free** stops at the allowance and can't bill; on **Paid**, the daily cap is the only cost limit.
 - [ ] 👤 Publish the privacy policy and terms naming that provider. They currently name Google (`Syllabus-Sync/docs/legal/REVIEW_NOTES.md`).
 - [ ] 👤 Approve switching on.
 - [ ] Error monitoring on (`monitoring.md`).

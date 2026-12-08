@@ -43,8 +43,10 @@ Checked 3 December 2026 against Google's current **Gemini API Additional Terms o
 | --- | --- | --- |
 | Gemini API | Unchanged: 18+, and not "likely to be accessed by" under-18s | https://aistudio.google.com/docs/terms (effective 23 Mar 2026) |
 | Cloudflare Workers AI | Doesn't train on customer content; zero retention for ordinary inference; 10,000 neurons a day free, then errors on the Free plan and charges on Paid | https://developers.cloudflare.com/workers-ai/platform/data-usage/ and https://developers.cloudflare.com/workers-ai/platform/pricing/ |
+| Cloudflare's agreements | No age rule for customers or their users; no training on customer content; third-party model licences apply | https://www.cloudflare.com/terms/ and https://www.cloudflare.com/service-specific-terms-developer-platform/ |
+| Gemma 4 licence | Apache 2.0, no age rule | https://gemma.ai/resources/apache-2/ |
 | Anthropic | Minors allowed with age verification, moderation, monitoring and AI disclosure | https://support.claude.com/en/articles/9307344 |
 | OpenAI | Minors only with a parent's or guardian's consent | https://openai.com/policies/services-agreement/ (effective 1 Jan 2026) |
 | Mistral | Same as OpenAI | https://legal.mistral.ai/terms/commercial-terms-of-service (effective 25 Sep 2026) |
 
-Not read: Cloudflare's subscription agreement, OpenAI's service-specific terms, and the licences of individual open models.
+Not read: OpenAI's service-specific terms, and the licences of open models other than Gemma 4. Cloudflare doesn't say which country processes a request.
