@@ -2,8 +2,10 @@
 
 **Status:** done on 7 Dec 2026. Cloudflare Worker `sylla-production` serves
 `sylla.syllabus-sync.app`; `workers.dev` and preview URLs are off. The Vercel
-deployment is kept as the rollback. The sections below from 30 Nov and 3 Dec are
-the record of how it was prepared.
+project was deleted on 9 Dec 2026, so there is no Vercel rollback: roll back to an
+earlier Cloudflare version instead (`docs/HANDOVER.md` in Syllabus Sync, section
+4). Everything below is the record of how the move was prepared; don't follow its
+rollback steps.
 
 ## Cut-over result (7 Dec 2026)
 
