@@ -30,6 +30,7 @@
 
   /* Brand */
   --primary: #a6192e;               /* MQ red */
+  --primary-text: #a6192e;
   --primary-hover: #8f1527;
   --primary-foreground: #ffffff;
 
@@ -57,6 +58,7 @@
   --ring: #d6001c;                  /* bright red reads better on charcoal */
 
   --primary: #c22032;               /* slightly lifted MQ red for dark surfaces */
+  --primary-text: #fca5a5;          /* red text needs 4.5:1 on dark (WCAG AA) */
   --primary-hover: #d6001c;
   --primary-foreground: #ffffff;
 
@@ -80,6 +82,7 @@
   --color-border: var(--border);
   --color-ring: var(--ring);
   --color-primary: var(--primary);
+  --text-color-primary: var(--primary-text);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-success: var(--success);
