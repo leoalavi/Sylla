@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     template: "%s · Sylla",
   },
   description:
-    "Sylla helps turn your units, notes, and study goals into summaries, flashcards, quizzes, and study plans. Part of the Syllabus Sync ecosystem.",
+    "Sylla is an AI-assisted study app in development for Syllabus Sync, with chat, browser-saved conversation history and prototype study tools. Live AI functionality is temporarily disabled.",
 };
 
 export const viewport: Viewport = {
